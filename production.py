@@ -307,5 +307,27 @@ def manager_dash():
     _today_alert = f"<div class='card' style='border:2px solid #16a34a'><b>✅ Today's Daily Report Done ({len(today_reps)} report(s))</b></div>" if today_reps else f"<div class='card' style='border:2px solid #dc2626'><b>⚠️ No Daily Report Yet Today — Enter it now!</b><br><p class='muted'>Supervisor is waiting to proof it.</p></div>"
     return STYLE+top("Manager Dashboard")+f"""<div class='card'><h2>👨‍🌾 Manager Dashboard — {me}</h2><p class='muted'>Your job: Daily operation entries, run operations, prepare Budget / Purchase / Expense requests, send End of Day / Week / Month reports to Supervisor.</p><div class='grid'><div class='stat'>Feed Balance<br><b>{feed_bal} bags</b></div><div class='stat'>My Requests<br><b>{len(my_reqs)}</b></div><div class='stat'>Today's Reports<br><b>{len(today_reps)}</b></div></div></div>{_today_alert}<div class='card'><b>📝 My Requests — Latest 10</b><table><tr><th>Date</th><th>Farm</th><th>Request</th><th>Amount</th><th>Status / Notes</th><th>Action</th></tr>{req_rows}</table></div><div class='card'><b>📋 Today's Daily Reports</b><table><tr><th>Farm</th><th>Bird Stock</th><th>Feeding</th><th>Eggs</th></tr>{today_rows}</table></div><div class='card'><b>📊 My Period Reports</b><table><tr><th>Date</th><th>Report</th><th>Status</th></tr>{prep_rows}</table></div><h3>My Farms — Enter Daily Work Here</h3>{farm_cards}"""+end()
 
+@app.route("/admin")
+def admin_page():
+    import sqlite3, os
+    if request.args.get("key") != "omeyi-admin-123":
+        return STYLE+top("Omeyi Admin")+"""<div class='card'><h2>🔐 Omeyi Admin</h2><p>Add <b>?key=omeyi-admin-123</b> to the end of the link.</p><p>Example: /admin?key=omeyi-admin-123</p></div>"""
+    db = "production.db"
+    con = sqlite3.connect(db); con.row_factory = sqlite3.Row
+    tables = con.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").fetchall()
+    rows = ""
+    for t in tables:
+        n = con.execute(f"SELECT COUNT(*) c FROM \"{t['name']}\"").fetchone()["c"]
+        rows += f"<tr><td>{t['name']}</td><td><b>{n}</b></td><td><a href='/admin/download?key=omeyi-admin-123'>Download DB</a></td></tr>"
+    con.close()
+    return STYLE+top("Omeyi Admin")+f"""<div class='card'><h2>👑 Omeyi Admin - Backend Access</h2><p>Database: <b>{db}</b> | Size: <b>{os.path.getsize(db)//1024} KB</b></p><table><tr><th>Table</th><th>Rows</th><th>Action</th></tr>{rows}</table><p><a href='/'>← Back to Home</a></p></div>"""
+
+@app.route("/admin/download")
+def admin_download():
+    if request.args.get("key") != "omeyi-admin-123":
+        return "Access denied - wrong key", 403
+    return send_file("production.db", as_attachment=True, download_name="omeyi-production.db")
+
+
 
 if __name__=="__main__": app.run(debug=True, port=5001)
