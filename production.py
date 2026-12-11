@@ -49,9 +49,9 @@ def top(title):
         _dash="<a href='/supervisor' style='background:#fff;color:#14532d;padding:6px 10px;border-radius:8px;margin-right:8px'>Supervisor Dashboard</a>"
     if session.get('role')=='Manager':
         _dash="<a href='/manager' style='background:#fff;color:#14532d;padding:6px 10px;border-radius:8px;margin-right:8px'>My Dashboard</a>"
-    return "<div class='top'><b>Omeyi Production Manager - " + str(title) + "</b><span>" + _dash + str(u) + " (" + str(session.get('role','')) + ") | <a href='/logout'>Logout</a></span></div><div class='tabs'><a href='/farm' class='active'>Farm</a><a href='/water'>Table Water (Soon)</a><a href='/bakery'>Bakery (Soon)</a></div>"
+    return "<div class='top'><b><img src='/omeyi-logo.png' style='height:32px;vertical-align:middle;background:#fff;padding:2px 8px;border-radius:8px;margin-right:8px'> Production Management System - " + str(title) + "</b><span>" + _dash + str(u) + " (" + str(session.get('role','')) + ") | <a href='/logout'>Logout</a></span></div><div class='tabs'><a href='/farm' class='active'>Farm</a><a href='/water'>Table Water (Soon)</a><a href='/bakery'>Bakery (Soon)</a></div>"
 
-def end(): return "<p class='muted' style='text-align:center'>Omeyi Production Manager • Farm • Table Water • Bakery</p>"
+def end(): return "<p class='muted' style='text-align:center'>Production Management System • Farm • Table Water • Bakery</p>"
 def login_required(): return 'username' in session
 
 @app.route("/")
@@ -64,7 +64,7 @@ def login():
         if u and u['password']==hashlib.sha256(request.form.get("password","").encode()).hexdigest():
             session['username']=u['username']; session['role']=u['role']; session['name']=u['name']; return redirect("/farm")
         return STYLE+"<div class='card'><b style='color:red'>Wrong username or password</b><br><a href='/login'>Try again</a></div>"
-    return STYLE+f"<div class='card' style='max-width:420px;margin:40px auto'><h2>🌾 Omeyi Production Manager</h2><p class='muted'>Login to continue</p><form method='post'><label>Username</label><input name='username' required><label>Password</label><input name='password' type='password' required><button>Login</button></form><p class='muted'>MD/CEO: mdceo / md123<br>Supervisor: supervisor / sup123<br>Manager: manager / man123</p></div>"
+    return STYLE+f"<div class='card' style='max-width:420px;margin:40px auto'><h2>🌾 Production Management System</h2><p class='muted'>Login to continue</p><form method='post'><label>Username</label><input name='username' required><label>Password</label><input name='password' type='password' required><button>Login</button></form><p class='muted'>MD/CEO: mdceo / md123<br>Supervisor: supervisor / sup123<br>Manager: manager / man123</p></div>"
 
 @app.route("/logout")
 def logout(): session.clear(); return redirect("/login")
@@ -322,12 +322,14 @@ def admin_page():
     con.close()
     return STYLE+top("Omeyi Admin")+f"""<div class='card'><h2>👑 Omeyi Admin - Backend Access</h2><p>Database: <b>{db}</b> | Size: <b>{os.path.getsize(db)//1024} KB</b></p><table><tr><th>Table</th><th>Rows</th><th>Action</th></tr>{rows}</table><p><a href='/'>← Back to Home</a></p></div>"""
 
+@app.route("/omeyi-logo.png")
+def omeyi_logo():
+    return send_file("omeyi-logo.png", mimetype="image/png")
+
 @app.route("/admin/download")
 def admin_download():
     if request.args.get("key") != "omeyi-admin-123":
         return "Access denied - wrong key", 403
     return send_file("production.db", as_attachment=True, download_name="omeyi-production.db")
-
-
 
 if __name__=="__main__": app.run(debug=True, port=5001)
