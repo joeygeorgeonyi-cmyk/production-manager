@@ -49,9 +49,9 @@ def top(title):
         _dash="<a href='/supervisor' style='background:#fff;color:#14532d;padding:6px 10px;border-radius:8px;margin-right:8px'>Supervisor Dashboard</a>"
     if session.get('role')=='Manager':
         _dash="<a href='/manager' style='background:#fff;color:#14532d;padding:6px 10px;border-radius:8px;margin-right:8px'>My Dashboard</a>"
-    return "<div class='top'><b>Production Manager - " + str(title) + "</b><span>" + _dash + str(u) + " (" + str(session.get('role','')) + ") | <a href='/logout'>Logout</a></span></div><div class='tabs'><a href='/farm' class='active'>Farm</a><a href='/water'>Table Water (Soon)</a><a href='/bakery'>Bakery (Soon)</a></div>"
+    return "<div class='top'><b>Omeyi Production Manager - " + str(title) + "</b><span>" + _dash + str(u) + " (" + str(session.get('role','')) + ") | <a href='/logout'>Logout</a></span></div><div class='tabs'><a href='/farm' class='active'>Farm</a><a href='/water'>Table Water (Soon)</a><a href='/bakery'>Bakery (Soon)</a></div>"
 
-def end(): return "<p class='muted' style='text-align:center'>Production Manager • Farm • Table Water • Bakery</p>"
+def end(): return "<p class='muted' style='text-align:center'>Omeyi Production Manager • Farm • Table Water • Bakery</p>"
 def login_required(): return 'username' in session
 
 @app.route("/")
@@ -64,7 +64,7 @@ def login():
         if u and u['password']==hashlib.sha256(request.form.get("password","").encode()).hexdigest():
             session['username']=u['username']; session['role']=u['role']; session['name']=u['name']; return redirect("/farm")
         return STYLE+"<div class='card'><b style='color:red'>Wrong username or password</b><br><a href='/login'>Try again</a></div>"
-    return STYLE+f"<div class='card' style='max-width:420px;margin:40px auto'><h2>🌾 Production Manager</h2><p class='muted'>Login to continue</p><form method='post'><label>Username</label><input name='username' required><label>Password</label><input name='password' type='password' required><button>Login</button></form><p class='muted'>MD/CEO: mdceo / md123<br>Supervisor: supervisor / sup123<br>Manager: manager / man123</p></div>"
+    return STYLE+f"<div class='card' style='max-width:420px;margin:40px auto'><h2>🌾 Omeyi Production Manager</h2><p class='muted'>Login to continue</p><form method='post'><label>Username</label><input name='username' required><label>Password</label><input name='password' type='password' required><button>Login</button></form><p class='muted'>MD/CEO: mdceo / md123<br>Supervisor: supervisor / sup123<br>Manager: manager / man123</p></div>"
 
 @app.route("/logout")
 def logout(): session.clear(); return redirect("/login")
