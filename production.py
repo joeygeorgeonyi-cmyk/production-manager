@@ -324,7 +324,7 @@ def admin_page():
 
 @app.route("/omeyi-logo.png")
 def omeyi_logo():
-    return send_file("omeyi-logo.png", mimetype="image/png")
+    return send_file(os.path.join(os.path.dirname(__file__), "omeyi-logo.png"), mimetype="image/png")
 
 @app.route("/admin/download")
 def admin_download():
