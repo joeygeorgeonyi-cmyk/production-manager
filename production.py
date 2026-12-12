@@ -1,4 +1,4 @@
-# FARM MANAGER - Tconnecprops - ONE FINAL CODE - OMEYI LOGO DEPLOYED
+# FARM MANAGER - Tconnecprops - ONE FINAL CODE - OMEYI LOGO = omeyi-logo.png
 import sqlite3, os, hashlib, re, shutil
 from datetime import date as DATE, timedelta as TD
 from flask import Flask, request, session, redirect, g, send_file, url_for
@@ -57,9 +57,16 @@ def init_db():
         c.execute("INSERT INTO farms (name,farm_type,location,owner,start_date) VALUES (?,?,?,?,?)",(FARM_NAME,"Poultry + Crops (Mixed)",FARM_LOCATION,"Farm Owner",today_str()))
     c.commit(); c.close()
 init_db()
-# --- OMEYI LOGO: uses static/omeyi.png if you upload it, else shows OMEYI badge ---
+# --- OMEYI LOGO FIX: Uses your exact GitHub file: omeyi-logo.png in root ---
+@app.route("/omeyi-logo.png")
+def serve_omeyi_logo():
+    # Try root file first (your current file), then static/omeyi.png, then static/omeyi-logo.png
+    for p in ["omeyi-logo.png", "static/omeyi-logo.png", "static/omeyi.png", "omeyi.png"]:
+        if os.path.exists(p):
+            return send_file(p)
+    return "", 404
 def omeyi_logo_html(size=32):
-    return f"<span style='display:inline-flex;align-items:center;gap:6px'><img src='/static/omeyi.png' alt='Omeyi' style='height:{size}px;width:auto;border-radius:6px;background:#fff;padding:2px' onerror=\"this.style.display='none';this.nextElementSibling.style.display='inline-flex'\"><span style='display:none;background:#fff;color:#14532d;font-weight:900;padding:4px 10px;border-radius:20px;font-size:13px;letter-spacing:1px'>OMEYI</span></span>"
+    return f"<span style='display:inline-flex;align-items:center;gap:6px'><img src='/omeyi-logo.png' alt='Omeyi' style='height:{size}px;width:auto;border-radius:6px;background:#fff;padding:2px' onerror=\"this.style.display='none';this.nextElementSibling.style.display='inline-flex'\"><span style='display:none;background:#fff;color:#14532d;font-weight:900;padding:4px 10px;border-radius:20px;font-size:13px;letter-spacing:1px'>OMEYI</span></span>"
 STYLE="""<style>body{font-family:system-ui;background:#f1f5f9;margin:0;padding:14px} .top{color:#fff;padding:16px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap} .top a{color:#fff;text-decoration:none;font-weight:700} .card{background:#fff;padding:16px;border-radius:12px;margin:12px 0;box-shadow:0 2px 8px #0001} input,select,textarea{width:100%;padding:10px;margin:6px 0;border:1px solid #cbd5e1;border-radius:8px;box-sizing:border-box} button{background:#16a34a;color:#fff;border:0;padding:10px 16px;border-radius:8px;font-weight:700;cursor:pointer;margin:2px} .red{background:#dc2626} .grey{background:#64748b} .amber{background:#d97706} .purple{background:#7c3aed} .blue{background:#0369a1} table{width:100%;border-collapse:collapse} th,td{border:1px solid #e2e8f0;padding:8px;text-align:left;font-size:14px} .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px} .stat{background:#dcfce7;padding:14px;border-radius:12px;text-align:center} .stat b{font-size:22px} .muted{color:#64748b;font-size:13px} .omeyi{opacity:.9;font-size:12px;text-align:center;color:#64748b;display:flex;align-items:center;justify-content:center;gap:8px} .omeyi img{height:28px;width:auto} .role-banner{padding:14px;border-radius:12px;color:#fff;font-size:18px;font-weight:800;margin:12px 0} .chain{background:#fef9c3;padding:10px;border-radius:10px;font-weight:700;margin:10px 0} .directive{background:#eff6ff;border-left:5px solid #0369a1;padding:12px;border-radius:10px;margin:8px 0} .reply{background:#dcfce7;border-left:5px solid #16a34a;padding:12px;border-radius:10px;margin:8px 0 8px 20px} .logo-bar{background:#fff;padding:12px 16px;border-radius:12px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 8px #0001;margin-bottom:12px} .logo-bar b{font-size:18px} @media print{ .top,button,.no-print{display:none!important} body{background:#fff} }</style>"""
 def back_btn(url,label="Back to Dashboard"): return "<a href=\""+url+"\"><button class=\"grey\">"+label+"</button></a>"
 def edit_btn(url,label="Edit"): return "<a href=\""+url+"\"><button class=\"amber\">"+label+"</button></a>"
