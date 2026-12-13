@@ -255,7 +255,7 @@ def restore_backup():
         except Exception as e:
             return f"Restore failed: {e} <a href='/restore-backup?key={KEY}'>Back</a>"
     return STYLE+"<div class='card'><h2>📤 Restore Backup</h2><p class='muted'>Choose the farm_backup_...json file you downloaded from your Backup link.</p><form method='post' enctype='multipart/form-data'><input type='file' name='backup_file' accept='.json' required><button class='red'>Restore Backup</button></form><br><a href='/farm'><button class='grey'>Back to Farms</button></a></div>"
-    @app.route("/directives")
+@app.route("/directives")
 def directives_page():
     if not login_required(): return redirect("/login")
     if not only_md():
