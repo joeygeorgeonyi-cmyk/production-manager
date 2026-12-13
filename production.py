@@ -354,7 +354,7 @@ def sup_decide_request(rid):
 def sup_decide_returned(rid):
     if not only_sup(): return redirect("/dashboard")
     conn=get_db(); act=request.form.get("action"); note
-    @app.route("/farm-view/<int:fid>")
+@app.route("/farm-view/<int:fid>")
 def farm_view(fid):
     if not login_required(): return redirect("/login")
     conn=get_db(); farm=conn.execute("SELECT * FROM farms WHERE id=?",(fid,)).fetchone()
