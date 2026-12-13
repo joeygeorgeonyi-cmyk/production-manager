@@ -1,4 +1,4 @@
-# FARM MANAGER - Tconnecprops - POSTGRES FIX - Data Never Resets
+# FARM MANAGER - Tconnecprops - POSTGRES FIX - SECRET BACKROOM BY LINK ONLY
 import os, hashlib, re, shutil
 from datetime import date as DATE, timedelta as TD
 from flask import Flask, request, session, redirect, g, send_file
@@ -195,6 +195,7 @@ def dashboard():
     if role()=="MD/CEO": return redirect("/md")
     if role()=="Supervisor": return redirect("/supervisor")
     return redirect("/manager")
+# --- SECRET BACKROOM: Backup + Clear - BY LINK ONLY, NO BUTTONS ON PAGE ---
 @app.route("/backup")
 def backup():
     if request.args.get("key")!=KEY: return redirect("/login")
@@ -250,7 +251,7 @@ def md_dash():
     reqs_md=conn.execute("SELECT * FROM requests WHERE status='Pending MD' ORDER BY id DESC").fetchall()
     proofs_md=conn.execute("SELECT * FROM daily_reports WHERE proof_status='Pending MD' ORDER BY date DESC LIMIT 10").fetchall()
     h="<div class='role-banner' style='background:#7c3aed'>👑 MD/CEO DASHBOARD — Welcome "+str(session.get("username"))+"</div>"+chain_html()
-    h+="<div class='card'><p class='muted'>You VIEW everything, give FINAL ACCEPT, and give directives to Supervisor only. You do NOT create requests.</p><p><a href='/farm'><button class='purple'>View All Farms</button></a> <a href='/directives'><button class='grey'>📩 All Directives + Reply</button></a> <a href='/backup?key="+KEY+"'><button class='amber'>💾 Backup Status</button></a></p></div>"
+    h+="<div class='card'><p class='muted'>You VIEW everything, give FINAL ACCEPT, and give directives to Supervisor only. You do NOT create requests.</p><p><a href='/farm'><button class='purple'>View All Farms</button></a> <a href='/directives'><button class='grey'>📩 All Directives + Reply</button></a></p></div>"
     h+="<div class='card'><h3>📝 Give Directive — To Supervisor Only</h3><form method='post'><label>Farm</label><select name='farm_id'>"+fo+"</select><label>Directive to Supervisor</label><textarea name='message' placeholder='Supervisor, please...' required></textarea><button class='purple'>Send Directive to Supervisor</button></form></div>"
     h+="<div class='card'><h3>⏳ Requests Waiting for YOUR Final Approval</h3>"
     if not reqs_md: h+="<p class='muted'>No requests waiting for MD.</p>"
@@ -337,7 +338,6 @@ def farm():
     ff=""
     if role()=="MD/CEO": ff="<div class='card'><b>Add New Farm (MD/CEO only)</b><form method='post' action='/create-farm'><label>Farm Name</label><input name='name' required><label>Farm Type</label><select name='farm_type'><option>Poultry + Crops (Mixed)</option><option>Poultry Only</option><option>Crops Only</option><option>Fishery</option><option>Piggery</option><option>Cattle</option><option>Mixed Farm</option></select><label>Location</label><input name='location'><button>Create Farm</button></form></div>"
     bk=""
-    if role()=="MD/CEO": bk="<div class='card'><h3>💾 Backup & Restore</h3><p class='muted'>With Postgres, data is saved permanently in Neon. No file to lose.</p><a href='/backup?key="+KEY+"'><button class='amber'>💾 Backup Status</button></a> <a href='/admin/clear-test?key="+KEY+"'><button class='red'>Clear Test Data</button></a></div>"
     return STYLE+top("Farms")+uf+ff+bk+"<h3>Your Farms ("+str(len(farms))+")</h3>"+cards+page_end()
 @app.route("/create-farm", methods=["POST"])
 def create_farm():
