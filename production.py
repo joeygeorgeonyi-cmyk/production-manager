@@ -29,6 +29,24 @@ class PGConn:
     def close(self):
         try: self._c.close()
         except: pass
+
+@app.route("/farm")
+def farm_list():
+    if not login_required(): return redirect("/login")
+    conn=get_db(); farms=conn.execute("SELECT * FROM farms ORDER BY id DESC").fetchall()
+    h="<div class='card'><h2>Tconnectprops - Farms</h2>"
+    for f in farms:
+        h+="<div style='border:1px solid #e2e8f0;padding:12px;border-radius:10px;margin:8px 0'><b>"+str(f["name"])+"</b> - "+str(f["farm_type"])+" | "+str(f["location"])+"<br><a href='/farm-view/"+str(f["id"])+"'><button>Open Farm</button></a></div>"
+    h+="</div>"
+    return STYLE+top("Farms")+h+page_end()
+
+@app.route("/manager")
+def manager():
+    if not login_required(): return redirect("/login")
+    conn=get_db(); farms=conn.execute("SELECT * FROM farms ORDER BY id DESC LIMIT 1").fetchall()
+    if farms: return redirect("/farm-view/"+str(farms[0]["id"]))
+    return redirect("/farm")
+    
 def get_db():
     if "db" not in g:
         if USE_PG and psycopg2:
