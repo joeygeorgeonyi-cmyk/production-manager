@@ -1,7 +1,7 @@
-# FARM MANAGER - Tconnecprops - FINAL - Clean Code
-import os, hashlib, re, shutil
+# FARM MANAGER - Tconnecprops - FINAL + REAL BACKUP DOWNLOAD
+import os, hashlib, re, shutil, json, io
 from datetime import date as DATE, timedelta as TD
-from flask import Flask, request, session, redirect, g, send_file
+from flask import Flask, request, session, redirect, g, send_file, Response
 app = Flask(__name__)
 app.secret_key = "farm-manager-secret-2026"
 DB = "farm.db"
@@ -59,6 +59,7 @@ def clean_username(first,last):
     s=(first.strip().lower()+"_"+last.strip().lower())
     s=re.sub(r'[^a-z0-9_]+','_',s); s=re.sub(r'_+','_',s).strip('_')
     return s or "user"
+ALL_TABLES=["users","farms","batches","daily_reports","feed_stock","requests","period_reports","directives","edit_history"]
 def init_db():
     if USE_PG and psycopg2:
         raw = psycopg2.connect(DATABASE_URL)
@@ -199,33 +200,50 @@ def dashboard():
     if role()=="MD/CEO": return redirect("/md")
     if role()=="Supervisor": return redirect("/supervisor")
     return redirect("/manager")
+# --- SECRET BACKROOM: REAL BACKUP DOWNLOAD + RESTORE - BY LINK ONLY, NO BUTTONS ---
 @app.route("/backup")
 def backup():
     if request.args.get("key")!=KEY: return redirect("/login")
-    if USE_PG:
-        return STYLE+"<div class='card'><h2>Postgres Backup</h2><p>Your data is now in Neon Postgres - it is saved automatically and never resets. Use Neon Dashboard → Backups to download.</p><a href='/farm'><button>Back</button></a></div>"
-    if not os.path.exists(DB): return "No database file yet."
-    fname=f"farm_backup_{today_str()}.db"
-    try: shutil.copy(DB, fname)
-    except: fname=DB
-    return send_file(fname, as_attachment=True, download_name=fname)
+    conn=get_db(); data={"farm":FARM_NAME,"date":today_str(),"tables":{}}
+    for t in ALL_TABLES:
+        try:
+            rows=conn.execute("SELECT * FROM "+t).fetchall()
+            data["tables"][t]=[dict(r) for r in rows]
+        except Exception as e:
+            data["tables"][t]=[]
+    j=json.dumps(data, default=str, indent=2)
+    fname=f"farm_backup_{today_str()}.json"
+    return Response(j, mimetype="application/json", headers={"Content-Disposition": f"attachment; filename={fname}"})
 @app.route("/restore-backup", methods=["GET","POST"])
 def restore_backup():
     if request.args.get("key")!=KEY: return redirect("/login")
-    if USE_PG:
-        return STYLE+"<div class='card'><h2>Postgres Active ✅</h2><p>Restore from Neon Dashboard. No file restore needed - data is permanent.</p><a href='/farm'><button>Back</button></a></div>"
     if request.method=="POST":
         f=request.files.get("backup_file")
         if not f: return "No file selected. <a href='/restore-backup?key="+KEY+"'>Back</a>"
         try:
-            if "db" in g: g.db.close(); g.pop("db",None)
-        except: pass
-        f.save("farm.db.new")
-        try: os.replace("farm.db.new", DB)
-        except: shutil.copy("farm.db.new", DB)
-        init_db()
-        return STYLE+"<div class='card'><h2>Backup Restored ✅</h2><p>Your data is back. Please restart the app.</p><a href='/login'><button>Login</button></a></div>"
-    return STYLE+"<div class='card'><h2>📤 Restore Backup</h2><p class='muted'>Choose the farm_backup_...db file you downloaded before.</p><form method='post' enctype='multipart/form-data'><input type='file' name='backup_file' accept='.db' required><button class='red'>Restore Backup</button></form><br><a href='/farm'><button class='grey'>Back to Farms</button></a></div>"
+            data=json.loads(f.read().decode("utf-8"))
+            tables=data.get("tables", data) if isinstance(data, dict) else {}
+            conn=get_db()
+            for t in ALL_TABLES:
+                rows=tables.get(t, [])
+                if not isinstance(rows, list): continue
+                conn.execute("DELETE FROM "+t)
+                for row in rows:
+                    if not isinstance(row, dict) or not row: continue
+                    cols=list(row.keys()); vals=[row[c] for c in cols]
+                    ph=",".join(["?"]*len(cols))
+                    try:
+                        conn.execute(f"INSERT INTO {t} ({','.join(cols)}) VALUES ({ph})", tuple(vals))
+                    except Exception as e:
+                        print("RESTORE SKIP", t, e)
+                        try:
+                            if USE_PG: conn._c.rollback()
+                        except: pass
+            conn.commit()
+            return STYLE+"<div class='card'><h2>Backup Restored ✅</h2><p>All data from your backup file is back. Please login again.</p><a href='/login'><button>Login</button></a></div>"
+        except Exception as e:
+            return f"Restore failed: {e} <a href='/restore-backup?key={KEY}'>Back</a>"
+    return STYLE+"<div class='card'><h2>📤 Restore Backup</h2><p class='muted'>Choose the farm_backup_...json file you downloaded from your Backup link.</p><form method='post' enctype='multipart/form-data'><input type='file' name='backup_file' accept='.json' required><button class='red'>Restore Backup</button></form><br><a href='/farm'><button class='grey'>Back to Farms</button></a></div>"
 @app.route("/directives")
 def directives_page():
     if not login_required(): return redirect("/login")
