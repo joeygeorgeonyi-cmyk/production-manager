@@ -1,4 +1,4 @@
-# FARM MANAGER - Tconnecprops - POSTGRES FIX - SECRET BACKROOM BY LINK ONLY
+# FARM MANAGER - Tconnecprops - FINAL - Clean Code
 import os, hashlib, re, shutil
 from datetime import date as DATE, timedelta as TD
 from flask import Flask, request, session, redirect, g, send_file
@@ -128,8 +128,12 @@ def top(title):
     u=session.get("username",""); r=session.get("role","")
     if r=="MD/CEO": colour="#7c3aed"; label="👑 MD/CEO DASHBOARD"; dash="/md"
     elif r=="Supervisor": colour="#0369a1"; label="🧢 SUPERVISOR DASHBOARD"; dash="/supervisor"
-    else: colour="#14532d"; label="🌾 MANAGER DASHBOARD"; dash="/manager"
-    return "<div class='logo-bar'>"+omeyi_logo_html(36)+"<div><b>"+FARM_NAME+"</b><br><span class='muted'>"+FARM_LOCATION+"</span></div></div><div class='top' style='background:"+colour+"'><b>"+label+" - "+str(title)+"</b><span><a href='"+dash+"' style='background:#fff;color:"+colour+";padding:6px 10px;border-radius:8px;margin-right:8px'>My Dashboard</a><a href='/directives' style='background:#fff;color:"+colour+";padding:6px 10px;border-radius:8px;margin-right:8px'>📩 Directives</a>"+str(u)+" ("+r+") | <a href='/logout'>Logout</a></span></div>"
+    elif r=="Manager": colour="#14532d"; label="🌾 MANAGER DASHBOARD"; dash="/manager"
+    else: colour="#14532d"; label="🌾 STAFF DASHBOARD"; dash="/manager"
+    dir_link=""
+    if r=="MD/CEO":
+        dir_link="<a href='/directives' style='background:#fff;color:"+colour+";padding:6px 10px;border-radius:8px;margin-right:8px'>📩 Directives</a>"
+    return "<div class='logo-bar'>"+omeyi_logo_html(36)+"<div><b>"+FARM_NAME+"</b><br><span class='muted'>"+FARM_LOCATION+"</span></div></div><div class='top' style='background:"+colour+"'><b>"+label+" - "+str(title)+"</b><span><a href='"+dash+"' style='background:#fff;color:"+colour+";padding:6px 10px;border-radius:8px;margin-right:8px'>My Dashboard</a>"+dir_link+str(u)+" ("+r+") | <a href='/logout'>Logout</a></span></div>"
 def page_end(): return "<p class='omeyi'>"+omeyi_logo_html(28)+"<span>"+FARM_NAME+" | "+FARM_LOCATION+" | Farm Management System | Powered by Omeyi | Farm Only</span></p>"
 def login_required(): return "username" in session
 def role(): return session.get("role","")
@@ -141,7 +145,7 @@ def log_edit(table,rid,field,old,new,farm_id=None):
         conn=get_db(); conn.execute("INSERT INTO edit_history (table_name,record_id,field_name,old_value,new_value,edited_by,edited_at,farm_id) VALUES (?,?,?,?,?,?,?,?)",(table,rid,field,str(old),str(new),session.get("username",""),today_str(),farm_id)); conn.commit()
     except: pass
 def byline(r): return str(safe(r,"created_by") or "")
-def chain_html(): return "<div class='chain'>CHAIN: Manager → Supervisor (Scrutinise + Note) → MD/CEO (View + Final Accept) &nbsp;|&nbsp; MD Directives → Supervisor → Manager</div>"
+def chain_html(): return "<div class='chain'>CHAIN: Manager → Supervisor (Scrutinise + Note) → MD/CEO (View + Final Accept) &nbsp;|&nbsp; MD Directives → Supervisor → Manager &nbsp;|&nbsp; MD Rejects → Back to Supervisor (Supervisor decides)</div>"
 def directive_html(d, show_reply=True):
     h="<div class='directive'><b>📩 From "+str(d["from_role"])+" ("+str(safe(d,"created_by"))+") → To "+str(d["to_role"])+"</b> — "+str(d["date"])+"<br>"+str(d["message"])+"</div>"
     if safe(d,"reply_text"):
@@ -195,7 +199,6 @@ def dashboard():
     if role()=="MD/CEO": return redirect("/md")
     if role()=="Supervisor": return redirect("/supervisor")
     return redirect("/manager")
-# --- SECRET BACKROOM: Backup + Clear - BY LINK ONLY, NO BUTTONS ON PAGE ---
 @app.route("/backup")
 def backup():
     if request.args.get("key")!=KEY: return redirect("/login")
@@ -226,7 +229,9 @@ def restore_backup():
 @app.route("/directives")
 def directives_page():
     if not login_required(): return redirect("/login")
-    conn=get_db(); rows=conn.execute("SELECT * FROM directives ORDER BY id DESC").fetchall(); h="<div class='card'><h2>📩 All Directives — Reply to Any</h2>"
+    if not only_md():
+        return STYLE+top("Directives")+ "<div class='card'><b>Past directives record is for MD/CEO only.</b><br><p class='muted'>You can only see directives sent directly to you on your own dashboard.</p></div>" + back_btn("/dashboard") + page_end()
+    conn=get_db(); rows=conn.execute("SELECT * FROM directives ORDER BY id DESC").fetchall(); h="<div class='card'><h2>📩 All Directives — MD/CEO Only — Reply to Any</h2>"
     for d in rows: h+=directive_html(d, True)
     if not rows: h+="<p class='muted'>No directives yet.</p>"
     h+="</div>"
@@ -239,7 +244,7 @@ def reply_directive(did):
     conn=get_db(); d=conn.execute("SELECT * FROM directives WHERE id=?",(did,)).fetchone()
     if not d: return redirect("/directives")
     conn.execute("UPDATE directives SET reply_text=?, reply_by=?, reply_date=? WHERE id=?",(txt, session.get("username","")+" ("+role()+")", today_str(), did)); conn.commit()
-    return redirect("/directives")
+    return redirect("/directives" if only_md() else "/dashboard")
 @app.route("/md", methods=["GET","POST"])
 def md_dash():
     if not login_required(): return redirect("/login")
@@ -251,29 +256,29 @@ def md_dash():
     reqs_md=conn.execute("SELECT * FROM requests WHERE status='Pending MD' ORDER BY id DESC").fetchall()
     proofs_md=conn.execute("SELECT * FROM daily_reports WHERE proof_status='Pending MD' ORDER BY date DESC LIMIT 10").fetchall()
     h="<div class='role-banner' style='background:#7c3aed'>👑 MD/CEO DASHBOARD — Welcome "+str(session.get("username"))+"</div>"+chain_html()
-    h+="<div class='card'><p class='muted'>You VIEW everything, give FINAL ACCEPT, and give directives to Supervisor only. You do NOT create requests.</p><p><a href='/farm'><button class='purple'>View All Farms</button></a> <a href='/directives'><button class='grey'>📩 All Directives + Reply</button></a></p></div>"
+    h+="<div class='card'><p class='muted'>You VIEW everything, give FINAL ACCEPT, and give directives to Supervisor only. You do NOT create requests.</p><p><a href='/farm'><button class='purple'>View All Farms</button></a> <a href='/directives'><button class='grey'>📩 All Directives (MD Only)</button></a></p></div>"
     h+="<div class='card'><h3>📝 Give Directive — To Supervisor Only</h3><form method='post'><label>Farm</label><select name='farm_id'>"+fo+"</select><label>Directive to Supervisor</label><textarea name='message' placeholder='Supervisor, please...' required></textarea><button class='purple'>Send Directive to Supervisor</button></form></div>"
-    h+="<div class='card'><h3>⏳ Requests Waiting for YOUR Final Approval</h3>"
+    h+="<div class='card'><h3>⏳ Requests Waiting for YOUR Final Approval</h3><p class='muted'>If you reject, it goes BACK to Supervisor — not to Manager. Supervisor will decide what next.</p>"
     if not reqs_md: h+="<p class='muted'>No requests waiting for MD.</p>"
     for q in reqs_md:
-        h+="<div style='border:1px solid #e2e8f0;padding:10px;border-radius:10px;margin:6px 0'><b>"+str(q["title"])+"</b> - "+str(q["amount"])+" - By "+str(safe(q,"created_by"))+"<br><span class='muted'>Supervisor Note: "+str(safe(q,"supervisor_note"))+"</span><form method='post' action='/md-decide-request/"+str(q["id"])+"'><label>Your MD Note (required)</label><textarea name='md_note' required></textarea><button name='action' value='approve'>✅ Final Approve</button> <button class='red' name='action' value='reject'>❌ Reject</button></form></div>"
+        h+="<div style='border:1px solid #e2e8f0;padding:10px;border-radius:10px;margin:6px 0'><b>"+str(q["title"])+"</b> - "+str(q["amount"])+" - By "+str(safe(q,"created_by"))+"<br><span class='muted'>Supervisor Note: "+str(safe(q,"supervisor_note"))+"</span><form method='post' action='/md-decide-request/"+str(q["id"])+"'><label>Your MD Note (required)</label><textarea name='md_note' required></textarea><button name='action' value='approve'>✅ Final Approve</button> <button class='red' name='action' value='reject'>❌ Reject — Return to Supervisor</button></form></div>"
     h+="</div><div class='card'><h3>📋 Proofs Waiting for YOUR Final Accept</h3>"
     if not proofs_md: h+="<p class='muted'>No proofs waiting for MD.</p>"
     for r in proofs_md:
-        h+="<div style='border:1px solid #e2e8f0;padding:10px;border-radius:10px;margin:6px 0'><b>"+str(r["date"])+"</b> - Close "+str(r["closing_stock"])+" - By "+str(byline(r))+"<br><span class='muted'>Supervisor Note: "+str(safe(r,"supervisor_note"))+"</span><form method='post' action='/md-decide-proof/"+str(r["id"])+"'><label>Your MD Note (required)</label><textarea name='md_note' required></textarea><button name='action' value='accept'>✅ Final Accept Proof</button> <button class='red' name='action' value='reject'>❌ Reject Proof</button></form></div>"
+        h+="<div style='border:1px solid #e2e8f0;padding:10px;border-radius:10px;margin:6px 0'><b>"+str(r["date"])+"</b> - Close "+str(r["closing_stock"])+" - By "+str(byline(r))+"<br><span class='muted'>Supervisor Note: "+str(safe(r,"supervisor_note"))+"</span><form method='post' action='/md-decide-proof/"+str(r["id"])+"'><label>Your MD Note (required)</label><textarea name='md_note' required></textarea><button name='action' value='accept'>✅ Final Accept Proof</button> <button class='red' name='action' value='reject'>❌ Reject Proof — Return to Supervisor</button></form></div>"
     h+="</div>"
     return STYLE+top("MD/CEO")+h+page_end()
 @app.route("/md-decide-request/<int:rid>", methods=["POST"])
 def md_decide_request(rid):
     if not only_md(): return redirect("/dashboard")
     conn=get_db(); act=request.form.get("action"); note=request.form.get("md_note","")
-    st="Approved by MD" if act=="approve" else "Rejected by MD"
+    st="Approved by MD" if act=="approve" else "Returned to Supervisor by MD"
     conn.execute("UPDATE requests SET status=?, md_note=? WHERE id=?",(st,note,rid)); conn.commit(); return redirect("/md")
 @app.route("/md-decide-proof/<int:rid>", methods=["POST"])
 def md_decide_proof(rid):
     if not only_md(): return redirect("/dashboard")
     conn=get_db(); act=request.form.get("action"); note=request.form.get("md_note","")
-    st="Accepted by MD" if act=="accept" else "Rejected by MD"
+    st="Accepted by MD" if act=="accept" else "Returned to Supervisor by MD"
     conn.execute("UPDATE daily_reports SET proof_status=?, md_note=? WHERE id=?",(st,note,rid)); conn.commit(); return redirect("/md")
 @app.route("/supervisor", methods=["GET","POST"])
 def supervisor_dash():
@@ -284,19 +289,31 @@ def supervisor_dash():
         conn.execute("INSERT INTO directives (farm_id,from_role,to_role,message,date,created_by) VALUES (?,?,?,?,?,?)",(request.form.get("farm_id"),"Supervisor","Manager",request.form.get("message"),today_str(),session.get("username"))); conn.commit(); return redirect("/supervisor")
     farms=conn.execute("SELECT * FROM farms").fetchall(); fo="".join([f"<option value='{f['id']}'>{f['name']}</option>" for f in farms])
     reqs_sup=conn.execute("SELECT * FROM requests WHERE status='Pending Supervisor' ORDER BY id DESC").fetchall()
+    returned_sup=conn.execute("SELECT * FROM requests WHERE status='Returned to Supervisor by MD' ORDER BY id DESC").fetchall()
     proofs_sup=conn.execute("SELECT * FROM daily_reports WHERE proof_status='Pending Supervisor' ORDER BY date DESC LIMIT 10").fetchall()
+    returned_proofs=conn.execute("SELECT * FROM daily_reports WHERE proof_status='Returned to Supervisor by MD' ORDER BY date DESC LIMIT 10").fetchall()
     h="<div class='role-banner' style='background:#0369a1'>🧢 SUPERVISOR DASHBOARD — Welcome "+str(session.get("username"))+"</div>"+chain_html()
     h+="<div class='card'><h3>📩 Directives FROM MD/CEO To You — Reply Here</h3>"+directives_for_my_role()+"</div>"
-    h+="<div class='card'><p class='muted'>You scrutinise Manager's work, write your note, then send to MD.</p><p><a href='/farm'><button class='blue'>View Farms</button></a> <a href='/directives'><button class='grey'>📩 All Directives + Reply</button></a></p></div>"
+    h+="<div class='card'><p class='muted'>You scrutinise Manager's work, write your note, then send to MD. If MD returns it, YOU decide what next.</p><p><a href='/farm'><button class='blue'>View Farms</button></a></p></div>"
     h+="<div class='card'><h3>⏳ Requests Waiting for YOUR Scrutiny</h3>"
     if not reqs_sup: h+="<p class='muted'>No requests waiting for Supervisor.</p>"
     for q in reqs_sup:
         h+="<div style='border:1px solid #e2e8f0;padding:10px;border-radius:10px;margin:6px 0'><b>"+str(q["title"])+"</b> - "+str(q["amount"])+" - By "+str(safe(q,"created_by"))+"<br>"+str(safe(q,"details"))+"<form method='post' action='/sup-decide-request/"+str(q["id"])+"'><label>Your Supervisor Note (required)</label><textarea name='sup_note' required></textarea><button class='blue' name='action' value='approve'>➡️ Approve & Send to MD</button> <button class='red' name='action' value='reject'>❌ Reject & Return to Manager</button></form></div>"
+    h+="</div><div class='card'><h3>🔄 Returned From MD — YOU Decide</h3><p class='muted'>MD rejected these and sent them back to YOU. You can send back to Manager to fix & resubmit, or fix & resend to MD yourself.</p>"
+    if not returned_sup: h+="<p class='muted'>No requests returned from MD.</p>"
+    for q in returned_sup:
+        h+="<div style='border:2px solid #f59e0b;padding:10px;border-radius:10px;margin:6px 0'><b>"+str(q["title"])+"</b> - "+str(q["amount"])+" - By "+str(safe(q,"created_by"))+"<br><span class='muted'>MD Note: "+str(safe(q,"md_note"))+"</span><form method='post' action='/sup-decide-returned/"+str(q["id"])+"'><label>Your Supervisor Note (required)</label><textarea name='sup_note' required></textarea><button class='red' name='action' value='return_to_manager'>↩️ Send Back to Manager — Fix & Resubmit</button> <button class='blue' name='action' value='resend_to_md'>➡️ Fix & Resend to MD</button></form></div>"
     h+="</div><div class='card'><h3>📋 Daily Proofs Waiting for YOUR Scrutiny</h3>"
     if not proofs_sup: h+="<p class='muted'>No proofs waiting.</p>"
     for r in proofs_sup:
         h+="<div style='border:1px solid #e2e8f0;padding:10px;border-radius:10px;margin:6px 0'><b>"+str(r["date"])+"</b> - Close "+str(r["closing_stock"])+" - Feed "+str(r["feed_bags"])+" bags - By "+str(byline(r))+"<form method='post' action='/sup-decide-proof/"+str(r["id"])+"'><label>Your Supervisor Note (required)</label><textarea name='sup_note' required></textarea><button class='blue' name='action' value='approve'>➡️ Proof OK & Send to MD</button> <button class='red' name='action' value='reject'>❌ Reject & Return to Manager</button></form></div>"
-    h+="</div><div class='card'><h3>📝 Give Directive — To Manager Only</h3><form method='post'><label>Farm</label><select name='farm_id'>"+fo+"</select><label>Directive to Manager</label><textarea name='message' required></textarea><button class='blue'>Send Directive to Manager</button></form></div>"
+    h+="</div>"
+    if returned_proofs:
+        h+="<div class='card'><h3>🔄 Proofs Returned From MD — YOU Decide</h3>"
+        for r in returned_proofs:
+            h+="<div style='border:2px solid #f59e0b;padding:10px;border-radius:10px;margin:6px 0'><b>"+str(r["date"])+"</b> - Close "+str(r["closing_stock"])+" - By "+str(byline(r))+"<br><span class='muted'>MD Note: "+str(safe(r,"md_note"))+"</span><form method='post' action='/sup-decide-returned-proof/"+str(r["id"])+"'><label>Your Supervisor Note (required)</label><textarea name='sup_note' required></textarea><button class='red' name='action' value='return_to_manager'>↩️ Send Back to Manager</button> <button class='blue' name='action' value='resend_to_md'>➡️ Fix & Resend to MD</button></form></div>"
+        h+="</div>"
+    h+="<div class='card'><h3>📝 Give Directive — To Manager Only</h3><form method='post'><label>Farm</label><select name='farm_id'>"+fo+"</select><label>Directive to Manager</label><textarea name='message' required></textarea><button class='blue'>Send Directive to Manager</button></form></div>"
     return STYLE+top("Supervisor")+h+page_end()
 @app.route("/sup-decide-request/<int:rid>", methods=["POST"])
 def sup_decide_request(rid):
@@ -304,11 +321,23 @@ def sup_decide_request(rid):
     conn=get_db(); act=request.form.get("action"); note=request.form.get("sup_note","")
     st="Pending MD" if act=="approve" else "Rejected by Supervisor"
     conn.execute("UPDATE requests SET status=?, supervisor_note=? WHERE id=?",(st,note,rid)); conn.commit(); return redirect("/supervisor")
+@app.route("/sup-decide-returned/<int:rid>", methods=["POST"])
+def sup_decide_returned(rid):
+    if not only_sup(): return redirect("/dashboard")
+    conn=get_db(); act=request.form.get("action"); note=request.form.get("sup_note","")
+    st="Pending MD" if act=="resend_to_md" else "Returned to Manager - Fix & Resubmit"
+    conn.execute("UPDATE requests SET status=?, supervisor_note=? WHERE id=?",(st,note,rid)); conn.commit(); return redirect("/supervisor")
 @app.route("/sup-decide-proof/<int:rid>", methods=["POST"])
 def sup_decide_proof(rid):
     if not only_sup(): return redirect("/dashboard")
     conn=get_db(); act=request.form.get("action"); note=request.form.get("sup_note","")
     st="Pending MD" if act=="approve" else "Rejected by Supervisor"
+    conn.execute("UPDATE daily_reports SET proof_status=?, supervisor_note=? WHERE id=?",(st,note,rid)); conn.commit(); return redirect("/supervisor")
+@app.route("/sup-decide-returned-proof/<int:rid>", methods=["POST"])
+def sup_decide_returned_proof(rid):
+    if not only_sup(): return redirect("/dashboard")
+    conn=get_db(); act=request.form.get("action"); note=request.form.get("sup_note","")
+    st="Pending MD" if act=="resend_to_md" else "Rejected by Supervisor"
     conn.execute("UPDATE daily_reports SET proof_status=?, supervisor_note=? WHERE id=?",(st,note,rid)); conn.commit(); return redirect("/supervisor")
 @app.route("/manager")
 def manager_dash():
@@ -316,8 +345,8 @@ def manager_dash():
     if not only_manager(): return redirect("/dashboard")
     conn=get_db(); farms=conn.execute("SELECT * FROM farms").fetchall(); my_reqs=conn.execute("SELECT * FROM requests WHERE created_by=? ORDER BY id DESC LIMIT 10",(session.get("username"),)).fetchall()
     h="<div class='role-banner' style='background:#14532d'>🌾 MANAGER DASHBOARD — Welcome "+str(session.get("username"))+"</div>"+chain_html()
-    h+="<div class='card'><h3>📩 Directives FROM Supervisor To You — Reply Here</h3>"+directives_for_my_role()+"<p><a href='/directives'><button class='grey'>📩 View All Directives + Reply</button></a></p></div>"
-    h+="<div class='card'><p class='muted'>You create requests & reports. They go to Supervisor first, then to MD.</p><p><a href='/farm'><button>View All Farms</button></a></p></div>"
+    h+="<div class='card'><h3>📩 Directives FROM Supervisor To You — Reply Here</h3>"+directives_for_my_role()+"</div>"
+    h+="<div class='card'><p class='muted'>You create requests & reports. They go to Supervisor first, then to MD. If MD rejects, it goes to Supervisor first — Supervisor will send it back to you if you need to fix it.</p><p><a href='/farm'><button>View All Farms</button></a></p></div>"
     h+="<div class='card'><h2>📅 REPORTS — View / Save / Print</h2>"
     if not farms: h+="<p class='muted'>No farm yet.</p>"
     for f in farms:
@@ -334,7 +363,7 @@ def farm():
     for f in farms: cards+="<div class='card'><b>"+str(f["name"])+"</b> <span class='muted'>- "+str(f["farm_type"])+" | "+str(f["location"])+"</span><br><a href=\"/farm-view/"+str(f["id"])+"\"><button>Open Farm</button></a> "+edit_btn("/edit-farm/"+str(f["id"]),"Edit Farm")+"</div>"
     if not cards: cards="<div class='card'>No farm yet.</div>"
     uf=""
-    if role() in ["MD/CEO","Supervisor"]: uf="<div class='card'><b>Create User</b><p class='muted'>Username auto-created from Full Name.</p><form method='post' action='/create-user'><label>Full Name (First Last)</label><input name='name' placeholder='e.g. John Okafor' required><label>Temporary Password</label><input name='password' type='password' value='1234' required><label>Role</label><select name='role'><option>MD/CEO</option><option>Supervisor</option><option>Manager</option></select><button>Create User</button></form></div>"
+    if role() in ["MD/CEO","Supervisor"]: uf="<div class='card'><b>Create User</b><p class='muted'>Username auto-created from Full Name. Choose a role, or pick Other and type your own designation e.g. Secretary, Admin.</p><form method='post' action='/create-user'><label>Full Name (First Last)</label><input name='name' placeholder='e.g. John Okafor' required><label>Temporary Password</label><input name='password' type='password' value='1234' required><label>Role / Designation</label><select name='role'><option>MD/CEO</option><option>Supervisor</option><option>Manager</option><option value='Other'>Other - Type Designation Below</option></select><label>If Other, Type Designation Here (e.g. Secretary, Admin, Accountant)</label><input name='custom_role' placeholder='e.g. Secretary'><button>Create User</button></form></div>"
     ff=""
     if role()=="MD/CEO": ff="<div class='card'><b>Add New Farm (MD/CEO only)</b><form method='post' action='/create-farm'><label>Farm Name</label><input name='name' required><label>Farm Type</label><select name='farm_type'><option>Poultry + Crops (Mixed)</option><option>Poultry Only</option><option>Crops Only</option><option>Fishery</option><option>Piggery</option><option>Cattle</option><option>Mixed Farm</option></select><label>Location</label><input name='location'><button>Create Farm</button></form></div>"
     bk=""
@@ -350,7 +379,11 @@ def create_user():
     if role() not in ["MD/CEO","Supervisor"]: return STYLE+"<div class='card'><b>Only MD/CEO or Supervisor can create users.</b></div>"+back_btn("/farm")
     conn=get_db(); full=(request.form.get("name") or "").strip(); parts=full.split(); fn=parts[0] if parts else ""; ln=parts[1] if len(parts)>1 else ""; uname=clean_username(fn,ln) if fn and ln else ""
     if not uname: return "Full Name must be First + Last. <a href='/farm'>Back</a>"
-    try: conn.execute("INSERT INTO users (username,password,role,name,first_name,last_name,must_setup) VALUES (?,?,?,?,?,?,?)",(uname,hashlib.sha256(request.form.get("password","1234").encode()).hexdigest(),request.form.get("role"),full,fn,ln,1)); conn.commit()
+    chosen=request.form.get("role","Manager"); custom=(request.form.get("custom_role","") or "").strip()
+    final_role=custom if chosen=="Other" else chosen
+    if chosen=="Other" and not custom: return "You picked Other - please type the designation e.g. Secretary. <a href='/farm'>Back</a>"
+    if not final_role: final_role="Manager"
+    try: conn.execute("INSERT INTO users (username,password,role,name,first_name,last_name,must_setup) VALUES (?,?,?,?,?,?,?)",(uname,hashlib.sha256(request.form.get("password","1234").encode()).hexdigest(),final_role,full,fn,ln,1)); conn.commit()
     except: return "Username "+uname+" already exists. <a href='/farm'>Back</a>"
     return redirect("/farm")
 @app.route("/edit-farm/<int:fid>", methods=["GET","POST"])
