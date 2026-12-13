@@ -1,16 +1,56 @@
-# FARM MANAGER - Tconnecprops - ONE FINAL CODE - OMEYI LOGO = omeyi-logo.png
-import sqlite3, os, hashlib, re, shutil
+# FARM MANAGER - Tconnecprops - POSTGRES FIX - Data Never Resets
+import os, hashlib, re, shutil
 from datetime import date as DATE, timedelta as TD
-from flask import Flask, request, session, redirect, g, send_file, url_for
+from flask import Flask, request, session, redirect, g, send_file
 app = Flask(__name__)
 app.secret_key = "farm-manager-secret-2026"
 DB = "farm.db"
 FARM_NAME = "Tconnecprops and Farms Nig Ltd"
 FARM_LOCATION = "Plot 327 Gaube Ext Farm Land, Kuje, Abuja"
 KEY = "omeyi-admin-123"
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
+USE_PG = bool(DATABASE_URL)
+try:
+    import psycopg2
+    import psycopg2.extras
+except:
+    psycopg2 = None
+class PGConn:
+    def __init__(self, conn):
+        self._c = conn
+    def execute(self, sql, params=()):
+        sql2 = sql.replace("?", "%s")
+        sql2 = sql2.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+        cur = self._c.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+        cur.execute(sql2, params if params else None)
+        return cur
+    def commit(self):
+        self._c.commit()
+    def close(self):
+        try: self._c.close()
+        except: pass
+def get_db():
+    if "db" not in g:
+        if USE_PG and psycopg2:
+            raw = psycopg2.connect(DATABASE_URL)
+            raw.autocommit = False
+            g.db = PGConn(raw)
+        else:
+            import sqlite3
+            g.db = sqlite3.connect(DB)
+            g.db.row_factory = sqlite3.Row
+    return g.db
+@app.teardown_appcontext
+def close_db(e):
+    db = g.pop("db", None)
+    if db:
+        try: db.close()
+        except: pass
 def today_str(): return DATE.today().isoformat()
 def safe(r,k):
-    try: return r[k] if r[k] is not None else ""
+    try:
+        v = r[k]
+        return v if v is not None else ""
     except: return ""
 def _f(v,d=0.0):
     try: return float(v or 0)
@@ -19,15 +59,43 @@ def clean_username(first,last):
     s=(first.strip().lower()+"_"+last.strip().lower())
     s=re.sub(r'[^a-z0-9_]+','_',s); s=re.sub(r'_+','_',s).strip('_')
     return s or "user"
-def get_db():
-    if "db" not in g:
-        g.db = sqlite3.connect(DB); g.db.row_factory = sqlite3.Row
-    return g.db
-@app.teardown_appcontext
-def close_db(e):
-    db=g.pop("db",None)
-    if db: db.close()
 def init_db():
+    if USE_PG and psycopg2:
+        raw = psycopg2.connect(DATABASE_URL)
+        conn = PGConn(raw)
+        def ex(sql, params=()):
+            try:
+                c = conn.execute(sql, params)
+                return c
+            except Exception as e:
+                print("INIT PG WARN:", e)
+                raw.rollback()
+                return None
+        ex("CREATE TABLE IF NOT EXISTS users (id SERIAL PRIMARY KEY, username TEXT UNIQUE, password TEXT, role TEXT, name TEXT, first_name TEXT DEFAULT '', last_name TEXT DEFAULT '', must_setup INTEGER DEFAULT 1)")
+        ex("CREATE TABLE IF NOT EXISTS farms (id SERIAL PRIMARY KEY, name TEXT, farm_type TEXT, location TEXT, owner TEXT, start_date TEXT, status TEXT DEFAULT 'Active')")
+        ex("CREATE TABLE IF NOT EXISTS batches (id SERIAL PRIMARY KEY, farm_id INTEGER, name TEXT, batch_type TEXT, opening_stock DOUBLE PRECISION DEFAULT 0, current_stock DOUBLE PRECISION DEFAULT 0, unit TEXT, start_date TEXT, status TEXT DEFAULT 'Active')")
+        ex("CREATE TABLE IF NOT EXISTS daily_reports (id SERIAL PRIMARY KEY, farm_id INTEGER, batch_id INTEGER, date TEXT, opening_stock DOUBLE PRECISION DEFAULT 0, mortality DOUBLE PRECISION DEFAULT 0, closing_stock DOUBLE PRECISION DEFAULT 0, feed_name TEXT, feed_bags DOUBLE PRECISION DEFAULT 0, egg_open_crates DOUBLE PRECISION DEFAULT 0, egg_open_pieces DOUBLE PRECISION DEFAULT 0, egg_produced_crates DOUBLE PRECISION DEFAULT 0, egg_produced_pieces DOUBLE PRECISION DEFAULT 0, egg_close_crates DOUBLE PRECISION DEFAULT 0, egg_close_pieces DOUBLE PRECISION DEFAULT 0, medication TEXT, activities TEXT, notes TEXT, created_by TEXT, proof_status TEXT DEFAULT 'Pending Supervisor', supervisor_note TEXT DEFAULT '', md_note TEXT DEFAULT '')")
+        ex("CREATE TABLE IF NOT EXISTS feed_stock (id SERIAL PRIMARY KEY, farm_id INTEGER, feed_name TEXT, qty_in DOUBLE PRECISION DEFAULT 0, qty_out DOUBLE PRECISION DEFAULT 0, date TEXT, note TEXT)")
+        ex("CREATE TABLE IF NOT EXISTS requests (id SERIAL PRIMARY KEY, farm_id INTEGER, req_type TEXT, title TEXT, amount DOUBLE PRECISION DEFAULT 0, details TEXT, notes TEXT, status TEXT, created_by TEXT, created_role TEXT, supervisor_note TEXT, md_note TEXT, date TEXT)")
+        ex("CREATE TABLE IF NOT EXISTS period_reports (id SERIAL PRIMARY KEY, farm_id INTEGER, period_type TEXT, title TEXT, content TEXT, status TEXT, created_by TEXT, supervisor_note TEXT, md_note TEXT, date TEXT, start_date TEXT, end_date TEXT)")
+        ex("CREATE TABLE IF NOT EXISTS directives (id SERIAL PRIMARY KEY, farm_id INTEGER, from_role TEXT, to_role TEXT, message TEXT, date TEXT, created_by TEXT, reply_text TEXT DEFAULT '', reply_by TEXT DEFAULT '', reply_date TEXT DEFAULT '')")
+        ex("CREATE TABLE IF NOT EXISTS edit_history (id SERIAL PRIMARY KEY, table_name TEXT, record_id INTEGER, field_name TEXT, old_value TEXT, new_value TEXT, edited_by TEXT, edited_at TEXT, farm_id INTEGER)")
+        raw.commit()
+        try:
+            c = conn.execute("SELECT * FROM users LIMIT 1")
+            if not c.fetchone():
+                for u,p,r,n in [("mdceo","md123","MD/CEO","MD/CEO"),("supervisor","sup123","Supervisor","Supervisor"),("manager","man123","Manager","Manager")]:
+                    conn.execute("INSERT INTO users (username,password,role,name,first_name,last_name,must_setup) VALUES (%s,%s,%s,%s,%s,%s,%s)",(u,hashlib.sha256(p.encode()).hexdigest(),r,n,"","",1))
+                raw.commit()
+            c2 = conn.execute("SELECT * FROM farms LIMIT 1")
+            if not c2.fetchone():
+                conn.execute("INSERT INTO farms (name,farm_type,location,owner,start_date) VALUES (%s,%s,%s,%s,%s)",(FARM_NAME,"Poultry + Crops (Mixed)",FARM_LOCATION,"Farm Owner",today_str()))
+                raw.commit()
+        except Exception as e:
+            print("SEED PG WARN:", e); raw.rollback()
+        raw.close()
+        return
+    import sqlite3
     c=sqlite3.connect(DB); c.row_factory=sqlite3.Row
     c.execute("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE, password TEXT, role TEXT, name TEXT, first_name TEXT DEFAULT '', last_name TEXT DEFAULT '', must_setup INTEGER DEFAULT 1)")
     c.execute("CREATE TABLE IF NOT EXISTS farms (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, farm_type TEXT, location TEXT, owner TEXT, start_date TEXT, status TEXT DEFAULT 'Active')")
@@ -38,18 +106,6 @@ def init_db():
     c.execute("CREATE TABLE IF NOT EXISTS period_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, farm_id INTEGER, period_type TEXT, title TEXT, content TEXT, status TEXT, created_by TEXT, supervisor_note TEXT, md_note TEXT, date TEXT, start_date TEXT, end_date TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS directives (id INTEGER PRIMARY KEY AUTOINCREMENT, farm_id INTEGER, from_role TEXT, to_role TEXT, message TEXT, date TEXT, created_by TEXT, reply_text TEXT DEFAULT '', reply_by TEXT DEFAULT '', reply_date TEXT DEFAULT '')")
     c.execute("CREATE TABLE IF NOT EXISTS edit_history (id INTEGER PRIMARY KEY AUTOINCREMENT, table_name TEXT, record_id INTEGER, field_name TEXT, old_value TEXT, new_value TEXT, edited_by TEXT, edited_at TEXT, farm_id INTEGER)")
-    def migrate(table, cols):
-        try:
-            existing=[r[1] for r in c.execute(f"PRAGMA table_info({table})")]
-            for col,typ in cols:
-                if col not in existing:
-                    c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
-        except: pass
-    migrate("users", [("first_name","TEXT DEFAULT ''"),("last_name","TEXT DEFAULT ''"),("must_setup","INTEGER DEFAULT 1")])
-    migrate("daily_reports", [("proof_status","TEXT DEFAULT 'Pending Supervisor'"),("supervisor_note","TEXT DEFAULT ''"),("md_note","TEXT DEFAULT ''")])
-    migrate("period_reports", [("period_type","TEXT DEFAULT ''"),("title","TEXT DEFAULT ''"),("content","TEXT DEFAULT ''"),("status","TEXT DEFAULT ''"),("created_by","TEXT DEFAULT ''"),("supervisor_note","TEXT DEFAULT ''"),("md_note","TEXT DEFAULT ''"),("date","TEXT DEFAULT ''"),("start_date","TEXT DEFAULT ''"),("end_date","TEXT DEFAULT ''")])
-    migrate("requests", [("supervisor_note","TEXT DEFAULT ''"),("md_note","TEXT DEFAULT ''"),("created_role","TEXT DEFAULT ''")])
-    migrate("directives", [("reply_text","TEXT DEFAULT ''"),("reply_by","TEXT DEFAULT ''"),("reply_date","TEXT DEFAULT ''")])
     if not c.execute("SELECT * FROM users").fetchone():
         for u,p,r,n in [("mdceo","md123","MD/CEO","MD/CEO"),("supervisor","sup123","Supervisor","Supervisor"),("manager","man123","Manager","Manager")]:
             c.execute("INSERT INTO users (username,password,role,name,first_name,last_name,must_setup) VALUES (?,?,?,?,?,?,?)",(u,hashlib.sha256(p.encode()).hexdigest(),r,n,"","",1))
@@ -57,10 +113,8 @@ def init_db():
         c.execute("INSERT INTO farms (name,farm_type,location,owner,start_date) VALUES (?,?,?,?,?)",(FARM_NAME,"Poultry + Crops (Mixed)",FARM_LOCATION,"Farm Owner",today_str()))
     c.commit(); c.close()
 init_db()
-# --- OMEYI LOGO FIX: Uses your exact GitHub file: omeyi-logo.png in root ---
 @app.route("/omeyi-logo.png")
 def serve_omeyi_logo():
-    # Try root file first (your current file), then static/omeyi.png, then static/omeyi-logo.png
     for p in ["omeyi-logo.png", "static/omeyi-logo.png", "static/omeyi.png", "omeyi.png"]:
         if os.path.exists(p):
             return send_file(p)
@@ -144,6 +198,8 @@ def dashboard():
 @app.route("/backup")
 def backup():
     if request.args.get("key")!=KEY: return redirect("/login")
+    if USE_PG:
+        return STYLE+"<div class='card'><h2>Postgres Backup</h2><p>Your data is now in Neon Postgres - it is saved automatically and never resets. Use Neon Dashboard → Backups to download.</p><a href='/farm'><button>Back</button></a></div>"
     if not os.path.exists(DB): return "No database file yet."
     fname=f"farm_backup_{today_str()}.db"
     try: shutil.copy(DB, fname)
@@ -152,6 +208,8 @@ def backup():
 @app.route("/restore-backup", methods=["GET","POST"])
 def restore_backup():
     if request.args.get("key")!=KEY: return redirect("/login")
+    if USE_PG:
+        return STYLE+"<div class='card'><h2>Postgres Active ✅</h2><p>Restore from Neon Dashboard. No file restore needed - data is permanent.</p><a href='/farm'><button>Back</button></a></div>"
     if request.method=="POST":
         f=request.files.get("backup_file")
         if not f: return "No file selected. <a href='/restore-backup?key="+KEY+"'>Back</a>"
@@ -163,7 +221,7 @@ def restore_backup():
         except: shutil.copy("farm.db.new", DB)
         init_db()
         return STYLE+"<div class='card'><h2>Backup Restored ✅</h2><p>Your data is back. Please restart the app.</p><a href='/login'><button>Login</button></a></div>"
-    return STYLE+"<div class='card'><h2>📤 Restore Backup</h2><p class='muted'>Choose the farm_backup_...db file you downloaded before. This will replace current data.</p><form method='post' enctype='multipart/form-data'><input type='file' name='backup_file' accept='.db' required><button class='red'>Restore Backup</button></form><br><a href='/farm'><button class='grey'>Back to Farms</button></a></div>"
+    return STYLE+"<div class='card'><h2>📤 Restore Backup</h2><p class='muted'>Choose the farm_backup_...db file you downloaded before.</p><form method='post' enctype='multipart/form-data'><input type='file' name='backup_file' accept='.db' required><button class='red'>Restore Backup</button></form><br><a href='/farm'><button class='grey'>Back to Farms</button></a></div>"
 @app.route("/directives")
 def directives_page():
     if not login_required(): return redirect("/login")
@@ -192,7 +250,7 @@ def md_dash():
     reqs_md=conn.execute("SELECT * FROM requests WHERE status='Pending MD' ORDER BY id DESC").fetchall()
     proofs_md=conn.execute("SELECT * FROM daily_reports WHERE proof_status='Pending MD' ORDER BY date DESC LIMIT 10").fetchall()
     h="<div class='role-banner' style='background:#7c3aed'>👑 MD/CEO DASHBOARD — Welcome "+str(session.get("username"))+"</div>"+chain_html()
-    h+="<div class='card'><p class='muted'>You VIEW everything, give FINAL ACCEPT, and give directives to Supervisor only. You do NOT create requests.</p><p><a href='/farm'><button class='purple'>View All Farms</button></a> <a href='/directives'><button class='grey'>📩 All Directives + Reply</button></a> <a href='/backup?key="+KEY+"'><button class='amber'>💾 Download Backup</button></a></p></div>"
+    h+="<div class='card'><p class='muted'>You VIEW everything, give FINAL ACCEPT, and give directives to Supervisor only. You do NOT create requests.</p><p><a href='/farm'><button class='purple'>View All Farms</button></a> <a href='/directives'><button class='grey'>📩 All Directives + Reply</button></a> <a href='/backup?key="+KEY+"'><button class='amber'>💾 Backup Status</button></a></p></div>"
     h+="<div class='card'><h3>📝 Give Directive — To Supervisor Only</h3><form method='post'><label>Farm</label><select name='farm_id'>"+fo+"</select><label>Directive to Supervisor</label><textarea name='message' placeholder='Supervisor, please...' required></textarea><button class='purple'>Send Directive to Supervisor</button></form></div>"
     h+="<div class='card'><h3>⏳ Requests Waiting for YOUR Final Approval</h3>"
     if not reqs_md: h+="<p class='muted'>No requests waiting for MD.</p>"
@@ -279,7 +337,7 @@ def farm():
     ff=""
     if role()=="MD/CEO": ff="<div class='card'><b>Add New Farm (MD/CEO only)</b><form method='post' action='/create-farm'><label>Farm Name</label><input name='name' required><label>Farm Type</label><select name='farm_type'><option>Poultry + Crops (Mixed)</option><option>Poultry Only</option><option>Crops Only</option><option>Fishery</option><option>Piggery</option><option>Cattle</option><option>Mixed Farm</option></select><label>Location</label><input name='location'><button>Create Farm</button></form></div>"
     bk=""
-    if role()=="MD/CEO": bk="<div class='card'><h3>💾 Backup & Restore</h3><p class='muted'>Download a copy of all farm data. Keep it safe.</p><a href='/backup?key="+KEY+"'><button class='amber'>💾 Download Backup</button></a> <a href='/restore-backup?key="+KEY+"'><button class='grey'>📤 Restore Backup</button></a> <a href='/admin/clear-test?key="+KEY+"'><button class='red'>Clear Test Data</button></a></div>"
+    if role()=="MD/CEO": bk="<div class='card'><h3>💾 Backup & Restore</h3><p class='muted'>With Postgres, data is saved permanently in Neon. No file to lose.</p><a href='/backup?key="+KEY+"'><button class='amber'>💾 Backup Status</button></a> <a href='/admin/clear-test?key="+KEY+"'><button class='red'>Clear Test Data</button></a></div>"
     return STYLE+top("Farms")+uf+ff+bk+"<h3>Your Farms ("+str(len(farms))+")</h3>"+cards+page_end()
 @app.route("/create-farm", methods=["POST"])
 def create_farm():
