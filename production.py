@@ -683,5 +683,65 @@ def clear_test_data():
         conn.execute("DELETE FROM farms"); conn.execute("INSERT INTO farms (name,farm_type,location,owner,start_date) VALUES (?,?,?,?,?)",(FARM_NAME,"Poultry + Crops (Mixed)",FARM_LOCATION,"Farm Owner",today_str())); conn.commit()
         return STYLE+"<div class='card'><h2>Cleared</h2><p>Farm is clean. Login again and you will be asked to set name + new password.</p><a href='/login'>Login</a></div>"
     return STYLE+"<div class='card'><h2>DANGER - Clear All Test Data</h2><form method='post'><input name='confirm' placeholder='Type CLEAR' required><button class='red'>Clear All</button></form></div>"
+
+# ============ V3: DEBTORS, CREDITORS, LOSSES - Paste above if __name__ ============
+def _ensure_money_tables():
+    conn = get_db()
+    conn.execute("CREATE TABLE IF NOT EXISTS debtors (id INTEGER PRIMARY KEY AUTOINCREMENT, farm_id INTEGER, date TEXT, customer TEXT, item TEXT, total REAL DEFAULT 0, paid REAL DEFAULT 0, balance REAL DEFAULT 0, status TEXT DEFAULT 'Owing', note TEXT, created_by TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS creditors (id INTEGER PRIMARY KEY AUTOINCREMENT, farm_id INTEGER, date TEXT, supplier TEXT, item TEXT, total REAL DEFAULT 0, paid REAL DEFAULT 0, balance REAL DEFAULT 0, status TEXT DEFAULT 'Owing', note TEXT, created_by TEXT)")
+    conn.execute("CREATE TABLE IF NOT EXISTS losses (id INTEGER PRIMARY KEY AUTOINCREMENT, farm_id INTEGER, farm_type_id INTEGER, unit_id INTEGER, date TEXT, item TEXT, category TEXT, qty REAL DEFAULT 0, unit TEXT, amount REAL DEFAULT 0, reason TEXT, created_by TEXT)")
+    conn.commit()
+
+@app.route("/debtors/<int:fid>", methods=["GET","POST"])
+def debtors_page(fid):
+    if not login_required(): return redirect("/login")
+    _ensure_money_tables(); conn=get_db()
+    if request.method=="POST":
+        total=_f(request.form.get("total")); paid=_f(request.form.get("paid"))
+        conn.execute("INSERT INTO debtors (farm_id,date,customer,item,total,paid,balance,status,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(fid,today_str(),request.form.get("customer"),request.form.get("item"),total,paid,total-paid,"Paid" if total-paid<=0 else "Owing",request.form.get("note",""),session.get("username"))); conn.commit(); return redirect(f"/debtors/{fid}")
+    rows=conn.execute("SELECT * FROM debtors WHERE farm_id=? ORDER BY id DESC LIMIT 50",(fid,)).fetchall()
+    tot=sum(float(r["balance"] or 0) for r in rows)
+    tr="".join([f"<tr><td>{r['date']}</td><td>{r['customer']}</td><td>{r['item']}</td><td>N{round(float(r['total'] or 0))}</td><td>N{round(float(r['paid'] or 0))}</td><td><b>N{round(float(r['balance'] or 0))}</b></td><td>{r['status']}</td><td><form method='post' action='/debtor-pay/{r['id']}'><input name='pay' type='number' step='any' placeholder='Pay' style='width:80px'><button>Pay</button></form></td></tr>" for r in rows]) or "<tr><td colspan='8'>No debtors yet.</td></tr>"
+    return STYLE+top("Debtors")+f"<div class='card'><h2>💳 Debtors - Customers Owing Us</h2><p class='muted'>Total Still Owing: <b>N{round(tot)}</b></p><form method='post'><label>Customer Name</label><input name='customer' required><label>Item (e.g. Eggs, Catfish)</label><input name='item' required><label>Total Amount (N)</label><input name='total' type='number' step='any' required><label>Paid Now (N)</label><input name='paid' type='number' step='any' value='0'><label>Note</label><input name='note'><button>Save Debtor</button></form></div><div class='card'><h3>All Debtors</h3><table><tr><th>Date</th><th>Customer</th><th>Item</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th><th>Pay</th></tr>{tr}</table><br>"+back_btn(f"/farm-view/{fid}")+"</div>"+page_end()
+
+@app.route("/debtor-pay/<int:did>", methods=["POST"])
+def debtor_pay(did):
+    if not login_required(): return redirect("/login")
+    _ensure_money_tables(); conn=get_db(); r=conn.execute("SELECT * FROM debtors WHERE id=?",(did,)).fetchone()
+    if not r: return redirect("/farm")
+    paid=float(r["paid"] or 0)+_f(request.form.get("pay")); bal=float(r["total"] or 0)-paid
+    conn.execute("UPDATE debtors SET paid=?, balance=?, status=? WHERE id=?",(paid,bal,"Paid" if bal<=0 else "Owing",did)); conn.commit(); return redirect(f"/debtors/{r['farm_id']}")
+
+@app.route("/creditors/<int:fid>", methods=["GET","POST"])
+def creditors_page(fid):
+    if not login_required(): return redirect("/login")
+    _ensure_money_tables(); conn=get_db()
+    if request.method=="POST":
+        total=_f(request.form.get("total")); paid=_f(request.form.get("paid"))
+        conn.execute("INSERT INTO creditors (farm_id,date,supplier,item,total,paid,balance,status,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(fid,today_str(),request.form.get("supplier"),request.form.get("item"),total,paid,total-paid,"Paid" if total-paid<=0 else "Owing",request.form.get("note",""),session.get("username"))); conn.commit(); return redirect(f"/creditors/{fid}")
+    rows=conn.execute("SELECT * FROM creditors WHERE farm_id=? ORDER BY id DESC LIMIT 50",(fid,)).fetchall()
+    tot=sum(float(r["balance"] or 0) for r in rows)
+    tr="".join([f"<tr><td>{r['date']}</td><td>{r['supplier']}</td><td>{r['item']}</td><td>N{round(float(r['total'] or 0))}</td><td>N{round(float(r['paid'] or 0))}</td><td><b>N{round(float(r['balance'] or 0))}</b></td><td>{r['status']}</td><td><form method='post' action='/creditor-pay/{r['id']}'><input name='pay' type='number' step='any' placeholder='Pay' style='width:80px'><button>Pay</button></form></td></tr>" for r in rows]) or "<tr><td colspan='8'>No creditors yet.</td></tr>"
+    return STYLE+top("Creditors")+f"<div class='card'><h2>🧾 Creditors - We Owe Suppliers</h2><p class='muted'>Total Still Owing: <b>N{round(tot)}</b></p><form method='post'><label>Supplier Name</label><input name='supplier' required><label>Item (e.g. Feed, Seeds)</label><input name='item' required><label>Total Amount (N)</label><input name='total' type='number' step='any' required><label>Paid Now (N)</label><input name='paid' type='number' step='any' value='0'><label>Note</label><input name='note'><button>Save Creditor</button></form></div><div class='card'><h3>All Creditors</h3><table><tr><th>Date</th><th>Supplier</th><th>Item</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th><th>Pay</th></tr>{tr}</table><br>"+back_btn(f"/farm-view/{fid}")+"</div>"+page_end()
+
+@app.route("/creditor-pay/<int:cid>", methods=["POST"])
+def creditor_pay(cid):
+    if not login_required(): return redirect("/login")
+    _ensure_money_tables(); conn=get_db(); r=conn.execute("SELECT * FROM creditors WHERE id=?",(cid,)).fetchone()
+    if not r: return redirect("/farm")
+    paid=float(r["paid"] or 0)+_f(request.form.get("pay")); bal=float(r["total"] or 0)-paid
+    conn.execute("UPDATE creditors SET paid=?, balance=?, status=? WHERE id=?",(paid,bal,"Paid" if bal<=0 else "Owing",cid)); conn.commit(); return redirect(f"/creditors/{r['farm_id']}")
+
+@app.route("/losses/<int:fid>", methods=["GET","POST"])
+def losses_page(fid):
+    if not login_required(): return redirect("/login")
+    _ensure_money_tables(); conn=get_db()
+    if request.method=="POST":
+        conn.execute("INSERT INTO losses (farm_id,date,item,category,qty,unit,amount,reason,created_by) VALUES (?,?,?,?,?,?,?,?,?)",(fid,today_str(),request.form.get("item"),request.form.get("category"),_f(request.form.get("qty")),request.form.get("unit"),_f(request.form.get("amount")),request.form.get("reason",""),session.get("username"))); conn.commit(); return redirect(f"/losses/{fid}")
+    rows=conn.execute("SELECT * FROM losses WHERE farm_id=? ORDER BY id DESC LIMIT 50",(fid,)).fetchall()
+    tot=sum(float(r["amount"] or 0) for r in rows)
+    tr="".join([f"<tr><td>{r['date']}</td><td>{r['item']}</td><td>{r['category']}</td><td>{r['qty']} {r['unit']}</td><td>N{round(float(r['amount'] or 0))}</td><td>{r['reason']}</td></tr>" for r in rows]) or "<tr><td colspan='6'>No losses yet.</td></tr>"
+    return STYLE+top("Losses")+f"<div class='card'><h2>📉 Losses - Separate From Mortality</h2><p class='muted'>Total Losses: <b>N{round(tot)}</b> | Profit now = Sales - Purchases - Expenses - Losses</p><form method='post'><label>Item</label><input name='item' placeholder='e.g. Spoiled Feed, Rotten Tomatoes, Dead Fingerlings' required><label>Category</label><select name='category'><option>Spoiled / Rotten</option><option>Dead Stock</option><option>Theft</option><option>Damaged Equipment</option><option>Other</option></select><label>Qty</label><input name='qty' type='number' step='any' value='0'><label>Unit</label><select name='unit'><option>KG</option><option>Bags</option><option>Crates</option><option>Birds</option><option>Fish</option><option>Plots</option></select><label>Amount Lost (N)</label><input name='amount' type='number' step='any' required><label>Reason</label><input name='reason'><button>Save Loss</button></form></div><div class='card'><h3>All Losses</h3><table><tr><th>Date</th><th>Item</th><th>Category</th><th>Qty</th><th>Amount</th><th>Reason</th></tr>{tr}</table><br>"+back_btn(f"/farm-view/{fid}")+"</div>"+page_end()
+
 if __name__=="__main__":
     port=int(os.environ.get("PORT",5001)); app.run(debug=True,host="0.0.0.0",port=port)
