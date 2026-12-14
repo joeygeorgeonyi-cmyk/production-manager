@@ -230,7 +230,21 @@ def dashboard():
     if not login_required(): return redirect("/login")
     if role()=="MD/CEO": return redirect("/md")
     if role()=="Supervisor": return redirect("/supervisor")
+    # Manager: go straight to Farm View - never to a missing /manager page
     return redirect("/manager")
+
+@app.route("/manager")
+def manager():
+    if not login_required(): return redirect("/login")
+    conn=get_db()
+    try:
+        farms=conn.execute("SELECT * FROM farms ORDER BY id ASC LIMIT 1").fetchall()
+    except:
+        farms=[]
+    if farms:
+        return redirect("/farm-view/"+str(farms[0]["id"]))
+    # If no farm exists yet, go to Farms list instead of 404
+    return redirect("/farm")
 @app.route("/backup")
 def backup():
     if request.args.get("key")!=KEY: return redirect("/login")
