@@ -644,7 +644,7 @@ def stock_page(fid):
     rows=conn.execute("SELECT * FROM stock_moves WHERE farm_id=? ORDER BY id DESC LIMIT 50",(fid,)).fetchall()
     items={}
     for r in rows:
-        k=str(r["item"])+"|"+str(r["unit"])
+        k=str(r["item"]).strip().lower()+"|"+str(r["unit"]).strip().lower()
         if k not in items: items[k]={"in":0,"out":0}
         if r["move_type"]=="Purchase In": items[k]["in"]+=float(r["qty"] or 0)
         else: items[k]["out"]+=float(r["qty"] or 0)
