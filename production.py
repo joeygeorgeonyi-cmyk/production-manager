@@ -620,7 +620,7 @@ def farm_type_view(ftid):
     h+="<div class='card'><h3>Units in "+str(ft["name"])+"</h3>"
     for u in units:
         ut=finance_totals(fid, ftid, u["id"])
-        h+="<div style='border:1px solid #e2e8f0;padding:10px;border-radius:10px;margin:6px 0'><b>"+str(u["name"])+"</b> - "+str(u["unit_type"])+" | Current: <b>"+str(u["current_qty"])+" "+str(u["unit"])+"</b><br><span class='muted'>Sales N"+str(round(ut['sales']))+" | Profit N"+str(round(ut['profit']))+"</span><br><a href='/unit-view/"+str(u["id"])+"'><button>Open Unit</button></a></div>"div style='border:1px solid #e2e8f0;padding:10px;border-radius:10px;margin:6px 0'><b>"+str(u["name"])+"</b> - "+str(u["unit_type"])+" | Current: <b>"+str(u["current_qty"])+" "+str(u["unit"])+"</b><br><span class='muted'>Sales N"+str(round(ut['sales']))+" | Profit N"+str(round(ut['profit']))+"</span><br><a href='/unit-view/"+str(u["id"])+"'><button>Open Unit</button></a></div>"
+        h+="<div><b>"+str(u["current_qty"])+" "+str(u["unit"])+"</b><br><span>Sales "+str(round(ut['sales']))+" | Profit "+str(round(ut['profit']))+"</span><br><a href='/unit-view/"+str(u["id"])+"'><button>Open Unit</button></a></div>"    
     if not units: h+="<p class='muted'>No unit yet. Add a Batch / Pen / Pond / Plot.</p>"
     h+="</div>"
     return STYLE+top(str(ft["name"]))+h+back_btn("/farm-types/"+str(fid))+page_end()
