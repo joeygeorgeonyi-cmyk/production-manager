@@ -663,6 +663,7 @@ def sales_page(fid):
     if request.method=="POST":
         qty=_f(request.form.get("qty")); price=_f(request.form.get("price_per_unit")); total=qty*price
         conn.execute("INSERT INTO sales (farm_id,farm_type_id,unit_id,date,item,sale_type,qty,unit,price_per_unit,total,buyer,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),request.form.get("item"),request.form.get("sale_type"),qty,request.form.get("unit"),price,total,request.form.get("buyer"),session.get("username")))
+        conn.execute("INSERT INTO stock_moves (farm_id,farm_type_id,unit_id,date,item,move_type,qty,unit,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),request.form.get("item"),"Sales Out",qty,request.form.get("unit"),"Sale - "+str(request.form.get("buyer","")),session.get("username")))
         if uid and request.form.get("sale_type")=="Live Animal":
             try: conn.execute("UPDATE units SET current_qty=current_qty-? WHERE id=?",(qty,uid))
             except: pass
