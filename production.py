@@ -632,7 +632,7 @@ def purchases_page(fid):
 def stock_page(fid):
     if not login_required(): return redirect("/login")
     conn=get_db(); ftid=request.args.get("farm_type_id") or request.form.get("farm_type_id"); uid=request.args.get("unit_id") or request.form.get("unit_id")
-        if request.method=="POST":
+    if request.method=="POST":
         qty=_f(request.form.get("qty")); mtype=request.form.get("move_type") or "Daily Use"
         if mtype=="Harvest In":
             conn.execute("INSERT INTO stock_moves (farm_id,farm_type_id,unit_id,date,item,move_type,qty,unit,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),request.form.get("item"),"Harvest In",qty,request.form.get("unit"),request.form.get("note",""),session.get("username")))
