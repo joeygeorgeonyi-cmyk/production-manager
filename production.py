@@ -646,7 +646,7 @@ def stock_page(fid):
     for r in rows:
         k=str(r["item"]).strip().lower()+"|"+str(r["unit"]).strip().lower()
         if k not in items: items[k]={"in":0,"out":0}
-        if r["move_type"]=="Purchase In": items[k]["in"]+=float(r["qty"] or 0)
+        if r["move_type"] in ("Purchase In","Harvest In"): items[k]["in"]+=float(r["qty"] or 0)
         else: items[k]["out"]+=float(r["qty"] or 0)
     summ=""
     for k,v in items.items():
