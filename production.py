@@ -176,17 +176,49 @@ def directives_for_my_role():
     except: return "<p class='muted'>No directives yet.</p>"
 @app.route("/")
 def home(): return redirect("/dashboard" if login_required() else "/login")
+@app.route("/omeyi-logo.png")
+def omeyi_logo():
+    return send_file("omeyi-logo.png", mimetype="image/png")
 @app.route("/login", methods=["GET","POST"])
 def login():
+    err=""
     if request.method=="POST":
-        u=request.form.get("username","").strip(); p=request.form.get("password","").strip()
-        conn=get_db(); row=conn.execute("SELECT * FROM users WHERE username=? AND password=?",(u,p)).fetchone()
+        u=(request.form.get("username") or "").strip(); p=request.form.get("password") or ""
+        conn=get_db()
+        try:
+            row=conn.execute("SELECT * FROM users WHERE username=?",(u,)).fetchone()
+        except:
+            row=None
+        ok=False
         if row:
-            session["username"]=row["username"]; session["role"]=row["role"]; session["name"]=row["name"] if "name" in row.keys() else row["username"]
+            try:
+                stored=row["password"] or ""
+            except:
+                stored=""
+            if stored==p:
+                ok=True
+            else:
+                try:
+                    from werkzeug.security import check_password_hash
+                    if check_password_hash(stored, p):
+                        ok=True
+                except:
+                    pass
+        if ok:
+            session["username"]=row["username"]
+            try:
+                session["role"]=row["role"]
+            except:
+                session["role"]="Manager"
+            try:
+                session["name"]=row["name"] or row["username"]
+            except:
+                session["name"]=row["username"]
             return redirect("/farm")
         else:
-            return STYLE+"<div style='max-width:480px;margin:30px auto;padding:0 14px'><div style='background:#fff;border-radius:16px;padding:28px 22px;box-shadow:0 8px 30px rgba(0,0,0,0.08);text-align:center'><div style='font-size:42px;font-weight:900;color:#0f5132'>Omeyi</div><div style='font-size:16px;font-weight:800;color:#111'>Tconnectprops and Farms Nig Ltd</div><div style='color:#64748b;margin:4px 0 2px'>Farm Management System</div><div style='font-size:12px;color:#64748b'>Plot 327, Gaube Ext. Kwali Area Council, FCT - Abuja.</div><p style='background:#fee2e2;color:#b91c1c;padding:10px;border-radius:10px;margin-top:18px'>Wrong username or password. Try again.</p><form method='post' style='text-align:left;margin-top:16px'><label>Username</label><input name='username' required style='width:100%;padding:13px;border:1.5px solid #e2e8f0;border-radius:10px;margin:6px 0 14px;box-sizing:border-box'><label>Password</label><input name='password' type='password' required style='width:100%;padding:13px;border:1.5px solid #e2e8f0;border-radius:10px;margin:6px 0 18px;box-sizing:border-box'><button style='width:100%;padding:14px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-size:17px;font-weight:800'>Login</button></form></div><div style='text-align:center;font-size:12px;color:#94a3b8;margin-top:16px'>© Tconnectprops and Farms Nig Ltd • Farm Management System</div></div>"+page_end()
-    return STYLE+"<div style='max-width:480px;margin:30px auto;padding:0 14px'><div style='background:#fff;border-radius:16px;padding:28px 22px;box-shadow:0 8px 30px rgba(0,0,0,0.08);text-align:center'><div style='font-size:42px;font-weight:900;color:#0f5132'>Omeyi</div><div style='font-size:16px;font-weight:800;color:#111'>Tconnectprops and Farms Nig Ltd</div><div style='color:#64748b;margin:4px 0 2px'>Farm Management System</div><div style='font-size:12px;color:#64748b'>Plot 327, Gaube Ext. Kwali Area Council, FCT - Abuja.</div><form method='post' style='text-align:left;margin-top:22px'><label>Username</label><input name='username' required placeholder='Enter username' style='width:100%;padding:13px;border:1.5px solid #e2e8f0;border-radius:10px;margin:6px 0 14px;box-sizing:border-box'><label>Password</label><input name='password' type='password' required placeholder='Enter password' style='width:100%;padding:13px;border:1.5px solid #e2e8f0;border-radius:10px;margin:6px 0 18px;box-sizing:border-box'><button style='width:100%;padding:14px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-size:17px;font-weight:800'>Login</button></form></div><div style='text-align:center;font-size:12px;color:#94a3b8;margin-top:16px'>© Tconnectprops and Farms Nig Ltd • Farm Management System</div></div>"+page_end()
+            err="Wrong username or password. Try again."
+    err_html="<p style='background:#fee2e2;color:#b91c1c;padding:10px;border-radius:10px;margin-top:18px'>"+err+"</p>" if err else ""
+    return STYLE+"<div style='max-width:480px;margin:30px auto;padding:0 14px'><div style='background:#fff;border-radius:16px;padding:28px 22px;box-shadow:0 8px 30px rgba(0,0,0,0.08);text-align:center'><img src='/omeyi-logo.png' style='height:70px;object-fit:contain'><div style='font-size:16px;font-weight:800;color:#111;margin-top:8px'>Tconnectprops and Farms Nig Ltd</div><div style='color:#64748b;margin:4px 0 2px'>Farm Management System</div><div style='font-size:12px;color:#64748b'>Plot 327, Gaube Ext. Kwali Area Council, FCT - Abuja.</div>"+err_html+"<form method='post' style='text-align:left;margin-top:22px'><label>Username</label><input name='username' required placeholder='Enter username' style='width:100%;padding:13px;border:1.5px solid #e2e8f0;border-radius:10px;margin:6px 0 14px;box-sizing:border-box'><label>Password</label><input name='password' type='password' required placeholder='Enter password' style='width:100%;padding:13px;border:1.5px solid #e2e8f0;border-radius:10px;margin:6px 0 18px;box-sizing:border-box'><button style='width:100%;padding:14px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-size:17px;font-weight:800'>Login</button></form></div><div style='text-align:center;font-size:12px;color:#94a3b8;margin-top:16px'>© Tconnectprops and Farms Nig Ltd • Farm Management System</div></div>"
 @app.route("/setup-profile", methods=["GET","POST"])
 def setup_profile():
     if not login_required(): return redirect("/login")
