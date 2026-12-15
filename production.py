@@ -336,7 +336,7 @@ def md_decide_request(rid):
         q=conn.execute("SELECT * FROM requests WHERE id=?",(rid,)).fetchone()
         if q and str(safe(q,"status"))!="Approved by MD":
             amt=_f(safe(q,"amount")); marker="[REQ#"+str(rid)+"]"
-            if str(safe(q,"req_type")) in ["Feed","Medication","Equipment"]:
+            if str(safe(q,"req_type")) in ["Stock","Feed","Drugs","Medication","Equipment"]:               
                 exists=conn.execute("SELECT id FROM purchases WHERE farm_id=? AND supplier LIKE ?",(q["farm_id"],"%"+marker+"%")).fetchone()
                 if not exists and amt>0: conn.execute("INSERT INTO purchases (farm_id,date,item,category,qty,unit,price_per_unit,total,supplier,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(q["farm_id"],today_str(),q["title"],q["req_type"],1,"lot",amt,amt,marker+" Approved Request",safe(q,"created_by")))
             else:
@@ -573,7 +573,7 @@ def reqs(fid):
     for r in rows: tr+=f"<tr><td>{r['date']}</td><td>{r['req_type']} - {r['title']}</td><td>{r['amount']}</td><td><b>{r['status']}</b></td><td>By {safe(r,'created_by')}<br><span class='muted'>Sup: {safe(r,'supervisor_note')} | MD: {safe(r,'md_note')}</span></td></tr>"
     form_html=""
     if not only_md():
-        form_html="<form method='post'><label>Type</label><select name='req_type'><option>Feed</option><option>Medication</option><option>Cash</option><option>Equipment</option><option>Other</option></select><label>Title</label><input name='title' required><label>Amount / Qty</label><input name='amount' type='number' step='any'><label>Details</label><textarea name='details'></textarea><button>Submit Request (To Supervisor)</button></form>"
+        form_html="<form method='post'><label>Type</label><select name='req_type'><option>Stock</option><option>Feed</option><option>Drugs</option><option>Equipment</option><option>Vaccines</option><option>Labour</option><option>Cash</option><option>Other</option></select><label>Title</label><input name='title' required><label>Amount (₦)</label><input name='amount' type='number' step='any'><label>Details</label><textarea name='details'></textarea><button>Submit Request (To Supervisor)</button></form>"   
     else:
         form_html="<div class='card'><b>MD/CEO does not create requests.</b><p>Go to your MD Dashboard to Final Approve requests Supervisor sent you.</p><a href='/md'><button class='purple'>Go to MD Dashboard</button></a></div>"
     return STYLE+top("Requests & Reports")+chain_html()+"<div class='card'><h2>Requests — Chain: Manager → Supervisor → MD</h2>"+form_html+"<table><tr><th>Date</th><th>Request</th><th>Amount</th><th>Status</th><th>By / Notes</th></tr>"+(tr or "<tr><td colspan='5'>No requests.</td></tr>")+"</table><br>"+back_btn("/farm-view/"+str(fid))+"</div>"+page_end()
