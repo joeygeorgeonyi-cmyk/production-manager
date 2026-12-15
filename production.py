@@ -522,7 +522,11 @@ def stores(fid):
     if not login_required(): return redirect("/login")
     conn=get_db()
     if request.method=="POST":
-        conn.execute("INSERT INTO feed_stock (farm_id,feed_name,qty_in,qty_out,date,note) VALUES (?,?,?,?,?,?)",(fid,request.form.get("item_name"),_f(request.form.get("qty_in")),_f(request.form.get("qty_out")),today_str(),request.form.get("note"))); conn.commit(); return redirect("/stores/"+str(fid))
+        mt=request.form.get("move_type") or "Purchase In"
+        qin=_f(request.form.get("qty_in")); qout=_f(request.form.get("qty_out")); q=qin or qout
+        if mt=="Daily Use": qin=0; qout=q
+        else: qin=q; qout=0
+        conn.execute("INSERT INTO feed_stock (farm_id,feed_name,qty_in,qty_out,date,note) VALUES (?,?,?,?,?,?)",(fid,request.form.get("item_name"),qin,qout,today_str(),mt+" - "+str(request.form.get("note") or ""))); conn.commit(); return redirect("/stores/"+str(fid))
     rows=conn.execute("SELECT * FROM feed_stock WHERE farm_id=? ORDER BY id DESC LIMIT 20",(fid,)).fetchall(); tr=""
     for r in rows: tr+=f"<tr><td>{r['date']}</td><td>{r['feed_name']}</td><td>{r['qty_in']}</td><td>{r['qty_out']}</td><td>{safe(r,'note')}</td></tr>"
     return STYLE+top("Stores")+"<div class='card'><h2>Stores / Stock</h2><form method='post'><label>Item Name</label><input name='item_name' required><label>Type</label><select name='move_type'><option>Purchase In</option><option>Harvest In</option><option>Daily Use</option></select><label>Qty In</label><input name='qty_in' type='number' step='any' value='0'><label>Qty Out</label><input name='qty_out' type='number' step='any' value='0'><label>Note</label><input name='note'><button>Save</button></form><table><tr><th>Date</th><th>Item</th><th>In</th><th>Out</th><th>Note</th></tr>"+(tr or "<tr><td colspan='5'>No stock yet.</td></tr>")+"</table><br>"+back_btn("/farm-view/"+str(fid))+"</div>"+page_end()
