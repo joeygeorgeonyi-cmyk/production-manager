@@ -332,6 +332,16 @@ def md_decide_request(rid):
     if not only_md(): return redirect("/dashboard")
     conn=get_db(); act=request.form.get("action"); note=request.form.get("md_note","")
     st="Approved by MD" if act=="approve" else "Returned to Supervisor by MD"
+    if act=="approve":
+        q=conn.execute("SELECT * FROM requests WHERE id=?",(rid,)).fetchone()
+        if q and str(safe(q,"status"))!="Approved by MD":
+            amt=_f(safe(q,"amount")); marker="[REQ#"+str(rid)+"]"
+            if str(safe(q,"req_type")) in ["Feed","Medication","Equipment"]:
+                exists=conn.execute("SELECT id FROM purchases WHERE farm_id=? AND supplier LIKE ?",(q["farm_id"],"%"+marker+"%")).fetchone()
+                if not exists and amt>0: conn.execute("INSERT INTO purchases (farm_id,date,item,category,qty,unit,price_per_unit,total,supplier,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(q["farm_id"],today_str(),q["title"],q["req_type"],1,"lot",amt,amt,marker+" Approved Request",safe(q,"created_by")))
+            else:
+                exists=conn.execute("SELECT id FROM expenses WHERE farm_id=? AND note LIKE ?",(q["farm_id"],"%"+marker+"%")).fetchone()
+                if not exists and amt>0: conn.execute("INSERT INTO expenses (farm_id,date,title,category,amount,note,created_by) VALUES (?,?,?,?,?,?,?)",(q["farm_id"],today_str(),q["title"],q["req_type"],amt,marker+" "+str(safe(q,"details")),safe(q,"created_by")))
     conn.execute("UPDATE requests SET status=?, md_note=? WHERE id=?",(st,note,rid)); conn.commit(); return redirect("/md")
 @app.route("/md-decide-proof/<int:rid>", methods=["POST"])
 def md_decide_proof(rid):
