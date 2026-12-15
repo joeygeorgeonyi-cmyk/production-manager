@@ -353,6 +353,8 @@ def supervisor_dash():
     returned_proofs=conn.execute("SELECT * FROM daily_reports WHERE proof_status='Returned to Supervisor by MD' ORDER BY date DESC LIMIT 10").fetchall()
     h="<div class='role-banner' style='background:#0369a1'>🧢 SUPERVISOR DASHBOARD — Welcome "+str(session.get("username"))+"</div>"+chain_html()
     h+="<div class='card'><h3>📩 Directives FROM MD/CEO To You — Reply Here</h3>"+directives_for_my_role()+"</div>"
+    my_sent=conn.execute("SELECT * FROM directives WHERE from_role='Supervisor' ORDER BY id DESC LIMIT 10").fetchall()
+    h+="<div class='card'><h3>📩 Your Directives To Manager — Replies Here</h3>"+"".join([directive_html(d, False) for d in my_sent])+"</div>" if my_sent else "<div class='card'><h3>📩 Your Directives To Manager — Replies Here</h3><p class='muted'>No directives sent yet.</p></div>"
     h+="<div class='card'><p class='muted'>You scrutinise Manager's work, write your note, then send to MD. If MD returns it, YOU decide what next.</p><p><a href='/farm'><button class='blue'>View Farms</button></a></p></div>"
     h+="<div class='card'><h3>⏳ Requests Waiting for YOUR Scrutiny</h3>"
     if not reqs_sup: h+="<p class='muted'>No requests waiting for Supervisor.</p>"
