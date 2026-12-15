@@ -192,7 +192,7 @@ def login():
         demo={"mdceo":("md123","MD/CEO","MD/CEO"),"manager":("manager123","Manager","Manager"),"supervisor":("sup123","Supervisor","Supervisor")}
         if u in demo and demo[u][0]==p:
             session["username"]=u; session["role"]=demo[u][1]; session["name"]=demo[u][2]
-            return redirect("/farm")
+            return redirect("/setup_profile")
         ok=False
         if row:
             try:
