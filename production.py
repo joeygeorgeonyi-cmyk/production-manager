@@ -218,7 +218,7 @@ def login():
                 session["name"]=row["name"] or row["username"]
             except:
                 session["name"]=row["username"]
-            return redirect("/farm")
+            return redirect("/setup_profile")
         else:
             err="Wrong username or password. Try again."
     err_html="<p style='background:#fee2e2;color:#b91c1c;padding:10px;border-radius:10px;margin-top:18px'>"+err+"</p>" if err else ""
