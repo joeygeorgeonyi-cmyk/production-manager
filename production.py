@@ -632,15 +632,18 @@ def purchases_page(fid):
 def stock_page(fid):
     if not login_required(): return redirect("/login")
     conn=get_db(); ftid=request.args.get("farm_type_id") or request.form.get("farm_type_id"); uid=request.args.get("unit_id") or request.form.get("unit_id")
-    if request.method=="POST":
-        qty=_f(request.form.get("qty"))
+        if request.method=="POST":
+        qty=_f(request.form.get("qty")); mtype=request.form.get("move_type") or "Daily Use"
+        if mtype=="Harvest In":
+            conn.execute("INSERT INTO stock_moves (farm_id,farm_type_id,unit_id,date,item,move_type,qty,unit,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),request.form.get("item"),"Harvest In",qty,request.form.get("unit"),request.form.get("note",""),session.get("username")))
+            conn.commit(); return redirect("/stock/"+str(fid)+"?farm_type_id="+str(ftid or "")+"&unit_id="+str(uid or ""))
         try:
-            ins=conn.execute("SELECT COALESCE(SUM(qty),0) as t FROM stock_moves WHERE farm_id=? AND item=? AND move_type='Purchase In'",(fid,request.form.get("item"))).fetchone()
-            outs=conn.execute("SELECT COALESCE(SUM(qty),0) as t FROM stock_moves WHERE farm_id=? AND item=? AND move_type='Daily Use'",(fid,request.form.get("item"))).fetchone()
-            bal=float(ins["t"] or 0)-float(outs["t"] or 0)-qty
+            ins=conn.execute("SELECT COALESCE(SUM(qty),0) t FROM stock_moves WHERE item=? AND move_type IN ('Purchase In','Harvest In')",(request.form.get("item"),)).fetchone()
+            outs=conn.execute("SELECT COALESCE(SUM(qty),0) t FROM stock_moves WHERE item=? AND move_type IN ('Daily Use','Sales Out')",(request.form.get("item"),)).fetchone()
+            bal=float(ins["t"] or 0)-float(outs["t"] or 0)
         except: bal=0
-        conn.execute("INSERT INTO stock_moves (farm_id,farm_type_id,unit_id,date,item,move_type,qty,unit,balance_after,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),request.form.get("item"),"Daily Use",qty,request.form.get("unit"),bal,request.form.get("note"),session.get("username")))
-        conn.commit(); return redirect("/stock/"+str(fid)+"?farm_type_id="+(ftid or "")+"&unit_id="+(uid or ""))
+        conn.execute("INSERT INTO stock_moves (farm_id,farm_type_id,unit_id,date,item,move_type,qty,unit,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),request.form.get("item"),"Daily Use",qty,request.form.get("unit"),request.form.get("note",""),session.get("username")))
+        conn.commit(); return redirect("/stock/"+str(fid)+"?farm_type_id="+str(ftid or "")+"&unit_id="+str(uid or ""))   
     rows=conn.execute("SELECT * FROM stock_moves WHERE farm_id=? ORDER BY id DESC LIMIT 50",(fid,)).fetchall()
     items={}
     for r in rows:
