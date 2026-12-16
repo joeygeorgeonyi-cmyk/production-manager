@@ -439,6 +439,7 @@ def farm_view(fid):
     eb="<a href=\"/daily-report/"+str(fid)+"\"><button>New Daily Report</button></a>" if only_manager() else "<p class='muted'>Only Manager enters Daily Report.</p>"
     eb+=" <a href=\"/farm-types/"+str(fid)+"\"><button class='purple'>🏡 Farm Types (Tconnectprops)</button></a> <a href=\"/finance/"+str(fid)+"\"><button class='purple'>📊 Finance At A Glance</button></a> <a href=\"/purchases/"+str(fid)+"\"><button>Purchases</button></a> <a href=\"/stock/"+str(fid)+"\"><button>Stock</button></a> <a href=\"/sales/"+str(fid)+"\"><button>Sales</button></a> <a href=\"/expenses/"+str(fid)+"\"><button>Expenses</button></a> <a href=\"/requests/"+str(fid)+"\"><button>Requests & Reports</button></a> <a href=\"/stores/"+str(fid)+"\"><button>Stores</button></a> <a href=\"/reports/"+str(fid)+"\"><button>📅 View Reports by Period</button></a> <a href=\"/edit-history/"+str(fid)+"\"><button class='grey'>Edit History</button></a>"
     eb+=" <a href=\"/harvests/"+str(fid)+"\"><button>🌾 Harvests</button></a>"
+    eb+=" <a href=\"/general-stock\"><button class='purple'>📦 General Stock Report</button></a>"
     bf=""
     if only_manager(): bf="<div class='card'><b>Add Batch / Flock / Crop</b><form method='post' action='/create-batch'><input type='hidden' name='farm_id' value='"+str(fid)+"'><label>Name</label><input name='name' required><label>Type</label><select name='batch_type'><option>Birds - Layers</option><option>Birds - Broilers</option><option>Crop - Cucumber</option><option>Crop - Beans</option><option>Crop - Maize</option><option>Crop - Other</option><option>Fish - Catfish</option><option>Pigs</option><option>Cattle</option></select><label>Opening Stock</label><input name='opening_stock' type='number' step='any' value='0'><label>Unit</label><select name='unit'><option>Birds</option><option>Crates</option><option>Plots</option><option>Heaps</option><option>KG</option><option>Fish</option><option>Bags</option><option>Baskets</option><option>Measures</option><option>Mudus</option><option>Trees</option><option>Stands</option><option>Bunches</option><option>Tubers</option><option>Pieces</option><option>Litres</option><option>Heads</option></select><button>Add Batch</button></form></div>"   
     return STYLE+top(str(farm["name"]))+chain_html()+"<div class='card'><h3>📩 Directives For You — Reply Here</h3>"+directives_for_my_role()+"</div>"+"<div class='card'><b>"+str(farm["name"])+"</b> <span class='muted'>- "+str(farm["farm_type"])+" | "+str(farm["location"])+"</span><br><div class='grid'><div class='stat'>Total Birds<br><b>"+str(total_birds)+"</b></div><div class='stat'>Batches<br><b>"+str(len(batches))+"</b></div><div class='stat'>Reports<br><b>"+str(len(reports))+"</b></div></div><br>"+eb+" "+back_btn("/farm","Back to Farms")+"</div>"+bf+"<div class='card'><b>Batches</b><table><tr><th>Name</th><th>Type</th><th>Current Stock</th><th>Status</th><th>Edit</th></tr>"+br+"</table></div><div class='card'><b>Last 10 Daily Reports + Proof Status</b><table><tr><th>Date</th><th>Bird Stock</th><th>Feeding</th><th>Eggs</th><th>Proof Status</th><th>By / Edit / Print</th></tr>"+rr+"</table></div>"+page_end()    
@@ -653,6 +654,28 @@ def unit_view(uid):
     fid=u["farm_id"]; ftid=u["farm_type_id"]; tot=finance_totals(fid, ftid, uid)
     h="<div class='card'><h2>"+str(u["name"])+" - "+str(u["unit_type"])+"</h2><p class='muted'>Farm Type: "+str(ft["name"] if ft else "")+" | Current Stock: <b>"+str(u["current_qty"])+" "+str(u["unit"])+"</b></p><div class='grid'><div class='stat'>Sales<br><b>N"+str(round(tot['sales']))+"</b></div><div class='stat'>Purchases<br><b>N"+str(round(tot['purchases']))+"</b></div><div class='stat'>Profit<br><b>N"+str(round(tot['profit']))+"</b></div></div><br><a href='/purchases/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button>Purchases</button></a> <a href='/stock/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button>Stock / Daily Use</button></a> <a href='/sales/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button>Sales</button></a> <a href='/expenses/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button>Expenses</button></a> <a href='/finance/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button class='purple'>Finance</button></a></div>"
     return STYLE+top(str(u["name"]))+h+back_btn("/farm-type-view/"+str(ftid))+page_end()
+@app.route("/general-stock")
+def general_stock():
+    if not login_required(): return redirect("/login")
+    conn=get_db()
+    rows=conn.execute("SELECT * FROM stock_moves ORDER BY id").fetchall()
+    farms={str(r["id"]):str(r["name"]) for r in conn.execute("SELECT * FROM farms").fetchall()}
+    fts={str(r["id"]):str(r["name"]) for r in conn.execute("SELECT * FROM farm_types").fetchall()}
+    units={str(r["id"]):str(r["name"]) for r in conn.execute("SELECT * FROM units").fetchall()}
+    levels={"Company Total":{},"Per Farm":{},"Per Farm Type":{},"Per Unit":{}}
+    for r in rows:
+        qty=float(r["qty"] or 0)
+        if r["move_type"] not in ("Purchase In","Harvest In"): qty=-qty
+        item=str(r["item"]).strip()+" ("+str(r["unit"]).strip()+")"
+        keys={"Company Total":"All Farms","Per Farm":farms.get(str(r["farm_id"]),"Farm "+str(r["farm_id"])),"Per Farm Type":fts.get(str(r["farm_type_id"]),"Unassigned"),"Per Unit":units.get(str(r["unit_id"]),"Unassigned")}
+        for lvl,grp in keys.items():
+            k=grp+"|"+item
+            levels[lvl][k]=levels[lvl].get(k,0)+qty
+    html=""
+    for lvl,vals in levels.items():
+        tr="".join(["<tr><td>"+k.split("|")[0]+"</td><td>"+k.split("|")[1]+"</td><td><b>"+str(v)+"</b></td></tr>" for k,v in sorted(vals.items())])
+        html+="<h3>"+lvl+"</h3><table><tr><th>Group</th><th>Item (Unit)</th><th>Balance</th></tr>"+(tr or "<tr><td colspan='3'>No stock yet.</td></tr>")+"</table>"
+    return STYLE+top("General Stock Report")+"<div class='card'><h2>📦 General Stock Report — Aggregate</h2><p class='muted'>One ledger: Purchases + Harvests - Daily Use - Sales. Unassigned = recorded without Farm Type/Unit.</p>"+html+"<br>"+back_btn("/farm","Back to Farms")+"</div>"+page_end()
 @app.route("/harvests/<int:fid>", methods=["GET","POST"])
 def harvests_page(fid):
     if not login_required(): return redirect("/login")
