@@ -791,11 +791,25 @@ def sales_page(fid):
     uo="".join(["<option value='"+str(u["id"])+"'>"+str(u["name"])+" ("+str(u["current_qty"])+" "+str(u["unit"])+")</option>" for u in units])
     rows=conn.execute("SELECT * FROM sales WHERE farm_id=? ORDER BY id DESC LIMIT 50",(fid,)).fetchall()
     total=sum(float(r["total"] or 0) for r in rows)
-    tr="".join(["<tr><td>"+str(r["date"])+"</td><td>"+str(r["item"])+"</td><td>"+str(r["sale_type"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>N"+str(round(float(r["price_per_unit"] or 0)))+"</td><td><b>N"+str(round(float(r["total"] or 0)))+"</b></td><td>"+str(safe(r,"buyer"))+"</td></tr>" for r in rows])
+        tr="".join(["<tr><td>"+str(r["date"])+"</td><td>"+str(r["item"])+"</td><td>"+str(r["sale_type"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>N"+str(round(float(r["price_per_unit"] or 0)))+"</td><td><b>N"+str(round(float(r["total"] or 0)))+"</b></td><td>"+str(safe(r,"buyer"))+"</td><td>"+edit_btn("/edit-sale/"+str(r["id"]),"Edit")+"</td></tr>" for r in rows])
     err="<p style='color:red'><b>"+str(request.args.get("err"))+"</b></p>" if request.args.get("err") else ""
     form1="<h3>🌾 Sell Harvest Product — From Stock</h3><form method='post'><input type='hidden' name='form_type' value='product'><label>Item — Select From Stock</label><select name='item' required>"+(opts or "<option value=''>No harvest stock available</option>")+"</select><label>Quantity Sold</label><input name='qty' type='number' step='any' required><label>Price Per Unit (N)</label><input name='price_per_unit' type='number' step='any' required><label>Buyer</label><input name='buyer'><button>Save Product Sale</button></form>"
     form2="<h3>🐔 Sell Live Animal — From Unit</h3><form method='post'><input type='hidden' name='form_type' value='live'><label>Unit</label><select name='unit_id'>"+uo+"</select><label>Animal</label><select name='item'><option>Broiler Birds</option><option>Layer Birds (Spent)</option><option>Pigs</option><option>Goats</option><option>Cattle</option><option>Sheep</option><option>Catfish</option></select><label>Quantity Sold</label><input name='qty' type='number' step='any' required><label>Unit</label><select name='unit'><option>Birds</option><option>Heads</option><option>Kg</option><option>Pieces</option></select><label>Price Per Unit (N)</label><input name='price_per_unit' type='number' step='any' required><label>Buyer</label><input name='buyer'><button>Save Live Animal Sale</button></form>"
-    return STYLE+top("Sales")+"<div class='card'><h2>Sales - Select From Stock, No Typing</h2><p class='muted'>Product sales deduct from Harvest Stock. Live animal sales deduct from the Unit. Total = Qty x Price.</p><p><b>Total Sales Shown: N"+str(round(total))+"</b></p>"+err+form1+form2+"<table><tr><th>Date</th><th>Item</th><th>Type</th><th>Qty</th><th>Price</th><th>Total</th><th>Buyer</th></tr>"+(tr or "<tr><td colspan='7'>No sales yet.</td></tr>")+"</table><br>"+back_btn("/farm-view/"+str(fid))+"</div>"+page_end()
+        return STYLE+top("Sales")+"<div class='card'><h2>💰 Sales — "+_f["name"]+"</h2>"+err+form1+form2+"</div><div class='card'><h3>Sales History</h3><div class='table-wrap'><table><tr><th>Date</th><th>Item</th><th>Type</th><th>Qty</th><th>Price</th><th>Total</th><th>Buyer</th><th>Action</th></tr>"+tr+"</table></div><br>"+back_btn("/farm-view/"+str(fid),"Back to Farm")+"</div>"+page_end()
+@app.route("/edit-sale/<int:sid>", methods=["GET","POST"])
+def edit_sale(sid):
+    if not login_required(): return redirect("/login")
+    if not only_manager(): return redirect("/farm")
+    conn=get_db(); s=conn.execute("SELECT * FROM sales WHERE id=?",(sid,)).fetchone()
+    if not s: return redirect("/farm")
+    if request.method=="POST":
+        qty=_f(request.form.get("qty")); price=_f(request.form.get("price_per_unit")); total=qty*price
+        new={"date":request.form.get("date"),"item":request.form.get("item"),"sale_type":request.form.get("sale_type"),"qty":qty,"unit":request.form.get("unit"),"price_per_unit":price,"total":total,"buyer":request.form.get("buyer")}
+        for field in new:
+            if str(s[field])!=str(new[field]): log_edit("sales",sid,field,s[field],new[field],s["farm_id"])
+        conn.execute("UPDATE sales SET date=?,item=?,sale_type=?,qty=?,unit=?,price_per_unit=?,total=?,buyer=? WHERE id=?",(new["date"],new["item"],new["sale_type"],qty,new["unit"],price,total,new["buyer"],sid)); conn.commit(); return redirect("/sales/"+str(s["farm_id"]))
+    return STYLE+top("Edit Sale")+"<div class='card'><form method='post'><label>Date</label><input name='date' type='date' value=\""+str(s["date"] or "")+"\"><label>Item</label><input name='item' value=\""+str(s["item"] or "")+"\" required><label>Type</label><input name='sale_type' value=\""+str(s["sale_type"] or "")+"\"><div class='grid'><div><label>Qty</label><input name='qty' type='number' step='any' value=\""+str(s["qty"] or 0)+"\"></div><div><label>Unit</label><input name='unit' value=\""+str(s["unit"] or "")+"\"></div><div><label>Price ₦</label><input name='price_per_unit' type='number' step='any' value=\""+str(s["price_per_unit"] or 0)+"\"></div></div><label>Buyer</label><input name='buyer' value=\""+str(safe(s,"buyer"))+"\"><button>Save Changes (Edit Logged)</button></form>"+back_btn("/sales/"+str(s["farm_id"]),"Back to Sales")+"</div>"+page_end()
+
 
 @app.route("/expenses/<int:fid>", methods=["GET","POST"])
 def expenses_page(fid):
