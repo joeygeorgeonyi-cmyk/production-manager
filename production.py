@@ -691,33 +691,28 @@ def purchases_page(fid):
 def stock_page(fid):
     if not login_required(): return redirect("/login")
     conn=get_db(); ftid=request.args.get("farm_type_id") or request.form.get("farm_type_id"); uid=request.args.get("unit_id") or request.form.get("unit_id")
-    if request.method=="POST":
-        qty=_f(request.form.get("qty")); mtype=request.form.get("move_type") or "Daily Use"
-        if mtype=="Harvest In":
-            conn.execute("INSERT INTO stock_moves (farm_id,farm_type_id,unit_id,date,item,move_type,qty,unit,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),request.form.get("item"),"Harvest In",qty,request.form.get("unit"),request.form.get("note",""),session.get("username")))
-            conn.commit(); return redirect("/stock/"+str(fid)+"?farm_type_id="+str(ftid or "")+"&unit_id="+str(uid or ""))
-        try:
-            ins=conn.execute("SELECT COALESCE(SUM(qty),0) t FROM stock_moves WHERE item=? AND move_type IN ('Purchase In','Harvest In')",(request.form.get("item"),)).fetchone()
-            outs=conn.execute("SELECT COALESCE(SUM(qty),0) t FROM stock_moves WHERE item=? AND move_type IN ('Daily Use','Sales Out')",(request.form.get("item"),)).fetchone()
-            bal=float(ins["t"] or 0)-float(outs["t"] or 0)
-        except: bal=0
-        conn.execute("INSERT INTO stock_moves (farm_id,farm_type_id,unit_id,date,item,move_type,qty,unit,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),request.form.get("item"),"Daily Use",qty,request.form.get("unit"),request.form.get("note",""),session.get("username")))
-        conn.commit(); return redirect("/stock/"+str(fid)+"?farm_type_id="+str(ftid or "")+"&unit_id="+str(uid or ""))   
-    rows=conn.execute("SELECT * FROM stock_moves WHERE farm_id=? ORDER BY id DESC LIMIT 50",(fid,)).fetchall()
+    allrows=conn.execute("SELECT * FROM stock_moves WHERE farm_id=? ORDER BY id",(fid,)).fetchall()
     items={}
-    for r in rows:
+    for r in allrows:
         k=str(r["item"]).strip().lower()+"|"+str(r["unit"]).strip().lower()
-        if k not in items: items[k]={"in":0,"out":0}
+        if k not in items: items[k]={"name":str(r["item"]).strip(),"unit":str(r["unit"]).strip(),"in":0,"out":0}
         if r["move_type"] in ("Purchase In","Harvest In"): items[k]["in"]+=float(r["qty"] or 0)
         else: items[k]["out"]+=float(r["qty"] or 0)
-    summ=""
-    for k,v in items.items():
-        parts=k.split("|"); summ+="<tr><td>"+parts[0]+"</td><td>"+str(v['in'])+" "+parts[1]+"</td><td>"+str(v['out'])+" "+parts[1]+"</td><td><b>"+str(v['in']-v['out'])+" "+parts[1]+"</b></td></tr>"
-    if not summ: summ="<tr><td colspan='4'>No stock yet.</td></tr>"
-    tr=""
-    for r in rows: tr+="<tr><td>"+str(r["date"])+"</td><td>"+str(r["item"])+"</td><td>"+str(r["move_type"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>"+str(r["balance_after"])+"</td><td>"+str(safe(r,"note"))+"</td></tr>"
-    if not tr: tr="<tr><td colspan='6'>No stock moves yet.</td></tr>"
-    return STYLE+top("Stock")+"<div class='card'><h2>Stock - Purchases, Daily Use, Balance</h2><p class='muted'>Stock Balance = Purchased - Used. Daily Use reduces stock automatically.</p><h3>Daily Use - Record What Was Used Today</h3><form method='post'><input type='hidden' name='farm_type_id' value='"+str(ftid or "")+"'><input type='hidden' name='unit_id' value='"+str(uid or "")+"'><label>Item Used (e.g. Layers Feed, Pig Feed, Catfish Feed, Fertilizer)</label><input name='item' required><label>Quantity Used</label><input name='qty' type='number' step='any' required><label>Unit</label><select name='unit'><option>Bags</option><option>KG</option><option>Pieces</option><option>Litres</option><option>Crates</option><option>Baskets</option><option>Measures</option><option>Mudus</option><option>Trees</option><option>Stands</option><option>Bunches</option><option>Tubers</option><option>Plots</option><option>Heaps</option><option>Fish</option><option>Birds</option><option>Heads</option><option>Kegs</option></select><label>Used For / Note (e.g. For Layers Batch 1, For Pen 1)</label><input name='note'><button>Save Daily Use</button></form><h3>Stock Balance At A Glance</h3><table><tr><th>Item</th><th>Purchased (In)</th><th>Used (Out)</th><th>Remaining</th></tr>"+summ+"</table><h3>Recent Stock Moves</h3><table><tr><th>Date</th><th>Item</th><th>Type</th><th>Qty</th><th>Balance After</th><th>Note</th></tr>"+tr+"</table><br><a href='/farm-view/"+str(fid)+"'><button class='grey'>Back to Farm</button></a></div>"+page_end()
+    if request.method=="POST":
+        qty=_f(request.form.get("qty")); raw=request.form.get("item") or ""
+        if "|" not in raw: return redirect("/stock/"+str(fid)+"?err=Select+an+item+from+stock")
+        item,unit=raw.split("|",1); k=item.strip().lower()+"|"+unit.strip().lower()
+        bal=(items[k]["in"]-items[k]["out"]) if k in items else 0
+        if qty<=0 or qty>bal: return redirect("/stock/"+str(fid)+"?err=Only+"+str(bal)+"+"+unit+"+available+for+"+item)
+        conn.execute("INSERT INTO stock_moves (farm_id,farm_type_id,unit_id,date,item,move_type,qty,unit,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),item,"Daily Use",qty,unit,request.form.get("note",""),session.get("username")))
+        conn.commit(); return redirect("/stock/"+str(fid)+"?farm_type_id="+str(ftid or "")+"&unit_id="+str(uid or ""))
+    opts="".join(["<option value='"+v["name"]+"|"+v["unit"]+"'>"+v["name"]+" — "+str(v["in"]-v["out"])+" "+v["unit"]+" available</option>" for v in items.values() if v["in"]-v["out"]>0])
+    summ="".join(["<tr><td>"+v["name"]+"</td><td>"+str(v["in"])+" "+v["unit"]+"</td><td>"+str(v["out"])+" "+v["unit"]+"</td><td><b>"+str(v["in"]-v["out"])+" "+v["unit"]+"</b></td></tr>" for v in items.values()])
+    rows=list(reversed(allrows[-50:]))
+    tr="".join(["<tr><td>"+str(r["date"])+"</td><td>"+str(r["item"])+"</td><td>"+str(r["move_type"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>"+str(safe(r,"note"))+"</td></tr>" for r in rows])
+    err="<p style='color:red'><b>"+str(request.args.get("err"))+"</b></p>" if request.args.get("err") else ""
+    form="<form method='post'><input type='hidden' name='farm_type_id' value='"+str(ftid or "")+"'><input type='hidden' name='unit_id' value='"+str(uid or "")+"'><label>Item Used — Select From Stock</label><select name='item' required>"+(opts or "<option value=''>No stock available</option>")+"</select><label>Quantity Used</label><input name='qty' type='number' step='any' required><label>Used For / Note</label><input name='note'><button>Save Daily Use</button></form>"
+    return STYLE+top("Stock")+"<div class='card'><h2>Stock - Purchases, Harvests, Daily Use, Balance</h2><p class='muted'>Balance = Purchased + Harvested - Used - Sold. Select item, never type it.</p>"+err+"<h3>Daily Use</h3>"+form+"<h3>Stock Balance At A Glance</h3><table><tr><th>Item</th><th>In</th><th>Out</th><th>Remaining</th></tr>"+(summ or "<tr><td colspan='4'>No stock yet.</td></tr>")+"</table><h3>Recent Stock Moves</h3><table><tr><th>Date</th><th>Item</th><th>Type</th><th>Qty</th><th>Note</th></tr>"+(tr or "<tr><td colspan='5'>No moves yet.</td></tr>")+"</table><br>"+back_btn("/farm-view/"+str(fid))+"</div>"+page_end()
 @app.route("/sales/<int:fid>", methods=["GET","POST"])
 def sales_page(fid):
     if not login_required(): return redirect("/login")
