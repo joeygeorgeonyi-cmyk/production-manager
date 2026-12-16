@@ -717,20 +717,41 @@ def stock_page(fid):
 def sales_page(fid):
     if not login_required(): return redirect("/login")
     conn=get_db(); ftid=request.args.get("farm_type_id") or request.form.get("farm_type_id"); uid=request.args.get("unit_id") or request.form.get("unit_id")
+    allrows=conn.execute("SELECT * FROM stock_moves WHERE farm_id=? ORDER BY id",(fid,)).fetchall()
+    items={}
+    for r in allrows:
+        k=str(r["item"]).strip().lower()+"|"+str(r["unit"]).strip().lower()
+        if k not in items: items[k]={"name":str(r["item"]).strip(),"unit":str(r["unit"]).strip(),"in":0,"out":0}
+        if r["move_type"] in ("Purchase In","Harvest In"): items[k]["in"]+=float(r["qty"] or 0)
+        else: items[k]["out"]+=float(r["qty"] or 0)
     if request.method=="POST":
         qty=_f(request.form.get("qty")); price=_f(request.form.get("price_per_unit")); total=qty*price
-        conn.execute("INSERT INTO sales (farm_id,farm_type_id,unit_id,date,item,sale_type,qty,unit,price_per_unit,total,buyer,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),request.form.get("item"),request.form.get("sale_type"),qty,request.form.get("unit"),price,total,request.form.get("buyer"),session.get("username")))
-        conn.execute("INSERT INTO stock_moves (farm_id,farm_type_id,unit_id,date,item,move_type,qty,unit,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),request.form.get("item"),"Sales Out",qty,request.form.get("unit"),"Sale - "+str(request.form.get("buyer","")),session.get("username")))
-        if uid and request.form.get("sale_type")=="Live Animal":
-            try: conn.execute("UPDATE units SET current_qty=current_qty-? WHERE id=?",(qty,uid))
-            except: pass
-        conn.commit(); return redirect("/sales/"+str(fid)+"?farm_type_id="+(ftid or "")+"&unit_id="+(uid or ""))
+        if request.form.get("form_type")=="live":
+            item=request.form.get("item"); unit=request.form.get("unit"); suid=request.form.get("unit_id") or uid
+            conn.execute("INSERT INTO sales (farm_id,farm_type_id,unit_id,date,item,sale_type,qty,unit,price_per_unit,total,buyer,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,suid or None,today_str(),item,"Live Animal",qty,unit,price,total,request.form.get("buyer"),session.get("username")))
+            if suid:
+                try: conn.execute("UPDATE units SET current_qty=current_qty-? WHERE id=?",(qty,suid))
+                except: pass
+            conn.commit(); return redirect("/sales/"+str(fid))
+        raw=request.form.get("item") or ""
+        if "|" not in raw: return redirect("/sales/"+str(fid)+"?err=Select+an+item+from+stock")
+        item,unit=raw.split("|",1); k=item.strip().lower()+"|"+unit.strip().lower()
+        bal=(items[k]["in"]-items[k]["out"]) if k in items else 0
+        if qty<=0 or qty>bal: return redirect("/sales/"+str(fid)+"?err=Only+"+str(bal)+"+"+unit+"+available+for+"+item)
+        conn.execute("INSERT INTO sales (farm_id,farm_type_id,unit_id,date,item,sale_type,qty,unit,price_per_unit,total,buyer,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),item,"Harvest Product",qty,unit,price,total,request.form.get("buyer"),session.get("username")))
+        conn.execute("INSERT INTO stock_moves (farm_id,farm_type_id,unit_id,date,item,move_type,qty,unit,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),item,"Sales Out",qty,unit,"Sale - "+str(request.form.get("buyer","")),session.get("username")))
+        conn.commit(); return redirect("/sales/"+str(fid))
+    opts="".join(["<option value='"+v["name"]+"|"+v["unit"]+"'>"+v["name"]+" — "+str(v["in"]-v["out"])+" "+v["unit"]+" available</option>" for v in items.values() if v["in"]-v["out"]>0])
+    units=conn.execute("SELECT * FROM units WHERE farm_id=? ORDER BY id DESC",(fid,)).fetchall()
+    uo="".join(["<option value='"+str(u["id"])+"'>"+str(u["name"])+" ("+str(u["current_qty"])+" "+str(u["unit"])+")</option>" for u in units])
     rows=conn.execute("SELECT * FROM sales WHERE farm_id=? ORDER BY id DESC LIMIT 50",(fid,)).fetchall()
     total=sum(float(r["total"] or 0) for r in rows)
-    tr=""
-    for r in rows: tr+="<tr><td>"+str(r["date"])+"</td><td>"+str(r["item"])+"</td><td>"+str(r["sale_type"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>N"+str(round(float(r["price_per_unit"] or 0)))+"</td><td><b>N"+str(round(float(r["total"] or 0)))+"</b></td><td>"+str(safe(r,"buyer"))+"</td></tr>"
-    if not tr: tr="<tr><td colspan='7'>No sales yet.</td></tr>"
-    return STYLE+top("Sales")+"<div class='card'><h2>Sales Report - Per Day, Per Item</h2><p class='muted'>Eggs crates, Cucumber bags, Tomatoes crates/kg, Paw Paw, Plantain bunches, Banana, Palm Oil, Rice bags, Soyabean bags, Catfish kg, Birds, Goats, Pigs, Cattle. Total = Qty x Price (auto).</p><p><b>Total Sales Shown: N"+str(round(total))+"</b></p><form method='post'><input type='hidden' name='farm_type_id' value='"+str(ftid or "")+"'><input type='hidden' name='unit_id' value='"+str(uid or "")+"'><label>Item Sold</label><select name='item'><option>Eggs</option><option>Broiler Birds</option><option>Layer Birds (Spent)</option><option>Pigs</option><option>Goats</option><option>Cattle</option><option>Sheep</option><option>Catfish</option><option>Tilapia</option><option>Tomatoes</option><option>Cucumber</option><option>Paw Paw</option><option>Plantain</option><option>Banana</option><option>Palm Oil</option><option>Rice</option><option>Soyabean</option><option>Maize</option><option>Cassava</option><option>Yam</option><option>Other</option></select><label>Sale Type</label><select name='sale_type'><option>Produce</option><option>Live Animal</option><option>Eggs</option></select><label>Quantity</label><input name='qty' type='number' step='any' required><label>Unit</label><select name='unit'><option>Crates</option><option>Bags</option><option>KG</option><option>Pieces</option><option>Bunches</option><option>Heads</option><option>Birds</option><option>Litres</option><option>Kegs</option><option>Baskets</option><option>Measures</option><option>Mudus</option><option>Trees</option><option>Stands</option><option>Tubers</option><option>Plots</option><option>Heaps</option><option>Fish</option></select><label>Price Per Unit (N)</label><input name='price_per_unit' type='number' step='any' required><label>Buyer</label><input name='buyer'><button>Save Sale</button></form><table><tr><th>Date</th><th>Item</th><th>Type</th><th>Qty</th><th>Price / Unit</th><th>Total</th><th>Buyer</th></tr>"+tr+"</table><br><a href='/farm-view/"+str(fid)+"'><button class='grey'>Back to Farm</button></a></div>"+page_end()
+    tr="".join(["<tr><td>"+str(r["date"])+"</td><td>"+str(r["item"])+"</td><td>"+str(r["sale_type"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>N"+str(round(float(r["price_per_unit"] or 0)))+"</td><td><b>N"+str(round(float(r["total"] or 0)))+"</b></td><td>"+str(safe(r,"buyer"))+"</td></tr>" for r in rows])
+    err="<p style='color:red'><b>"+str(request.args.get("err"))+"</b></p>" if request.args.get("err") else ""
+    form1="<h3>🌾 Sell Harvest Product — From Stock</h3><form method='post'><input type='hidden' name='form_type' value='product'><label>Item — Select From Stock</label><select name='item' required>"+(opts or "<option value=''>No harvest stock available</option>")+"</select><label>Quantity Sold</label><input name='qty' type='number' step='any' required><label>Price Per Unit (N)</label><input name='price_per_unit' type='number' step='any' required><label>Buyer</label><input name='buyer'><button>Save Product Sale</button></form>"
+    form2="<h3>🐔 Sell Live Animal — From Unit</h3><form method='post'><input type='hidden' name='form_type' value='live'><label>Unit</label><select name='unit_id'>"+uo+"</select><label>Animal</label><select name='item'><option>Broiler Birds</option><option>Layer Birds (Spent)</option><option>Pigs</option><option>Goats</option><option>Cattle</option><option>Sheep</option><option>Catfish</option></select><label>Quantity Sold</label><input name='qty' type='number' step='any' required><label>Unit</label><select name='unit'><option>Birds</option><option>Heads</option><option>Kg</option><option>Pieces</option></select><label>Price Per Unit (N)</label><input name='price_per_unit' type='number' step='any' required><label>Buyer</label><input name='buyer'><button>Save Live Animal Sale</button></form>"
+    return STYLE+top("Sales")+"<div class='card'><h2>Sales - Select From Stock, No Typing</h2><p class='muted'>Product sales deduct from Harvest Stock. Live animal sales deduct from the Unit. Total = Qty x Price.</p><p><b>Total Sales Shown: N"+str(round(total))+"</b></p>"+err+form1+form2+"<table><tr><th>Date</th><th>Item</th><th>Type</th><th>Qty</th><th>Price</th><th>Total</th><th>Buyer</th></tr>"+(tr or "<tr><td colspan='7'>No sales yet.</td></tr>")+"</table><br>"+back_btn("/farm-view/"+str(fid))+"</div>"+page_end()
+
 @app.route("/expenses/<int:fid>", methods=["GET","POST"])
 def expenses_page(fid):
     if not login_required(): return redirect("/login")
