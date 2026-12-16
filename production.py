@@ -553,19 +553,18 @@ def edit_history_page(fid):
 def stores(fid):
     if not login_required(): return redirect("/login")
     conn=get_db()
-    if request.method=="POST":
-        mt=request.form.get("move_type") or "Purchase In"
-        q=_f(request.form.get("qty"))      
-        if mt=="Daily Use": qin=0; qout=q
-        else: qin=q; qout=0
-        item=request.form.get("item_name")
-        conn.execute("INSERT INTO feed_stock (farm_id,feed_name,qty_in,qty_out,date,note) VALUES (?,?,?,?,?,?)",(fid,item,qin,qout,today_str(),mt+" - "+str(request.form.get("note") or "")))
-        sm="Daily Use" if mt=="Daily Use" else "Purchase In"
-        conn.execute("INSERT INTO stock_moves (farm_id,farm_type_id,unit_id,date,item,move_type,qty,unit,balance_after,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)",(fid,None,None,today_str(),item,sm,q,"Units",0,mt+" - "+str(request.form.get("note") or ""),session.get("username")))
-        conn.commit(); return redirect("/stores/"+str(fid))   
-    rows=conn.execute("SELECT * FROM feed_stock WHERE farm_id=? ORDER BY id DESC LIMIT 20",(fid,)).fetchall(); tr=""
-    for r in rows: tr+=f"<tr><td>{r['date']}</td><td>{r['feed_name']}</td><td>{r['qty_in']}</td><td>{r['qty_out']}</td><td>{safe(r,'note')}</td></tr>"
-    return STYLE+top("Stores")+"<div class='card'><h2>Stores / Feed Stock</h2><form method='post'><label>Item Name</label><input name='item_name' required><label>Type</label><select name='move_type'><option>Purchase In</option><option>Harvest In</option><option>Daily Use</option></select><label>Qty</label><input name='qty' type='number' step='any' value='0'><label>Note</label><input name='note'><button>Save</button></form><table><tr><th>Date</th><th>Item</th><th>In</th><th>Out</th><th>Note</th></tr>"+(tr or "<tr><td colspan='5'>No stock yet.</td></tr>")+"</table><br>"+back_btn("/farm-view/"+str(fid))+"</div>"+page_end()  
+    allrows=conn.execute("SELECT * FROM stock_moves WHERE farm_id=? ORDER BY id",(fid,)).fetchall()
+    items={}
+    for r in allrows:
+        k=str(r["item"]).strip().lower()+"|"+str(r["unit"]).strip().lower()
+        if k not in items: items[k]={"name":str(r["item"]).strip(),"unit":str(r["unit"]).strip(),"in":0,"out":0}
+        if r["move_type"] in ("Purchase In","Harvest In"): items[k]["in"]+=float(r["qty"] or 0)
+        else: items[k]["out"]+=float(r["qty"] or 0)
+    summ="".join(["<tr><td>"+v["name"]+"</td><td>"+str(v["in"])+" "+v["unit"]+"</td><td>"+str(v["out"])+" "+v["unit"]+"</td><td><b>"+str(v["in"]-v["out"])+" "+v["unit"]+"</b></td></tr>" for v in items.values()])
+    rows=list(reversed(allrows[-30:]))
+    tr="".join(["<tr><td>"+str(r["date"])+"</td><td>"+str(r["item"])+"</td><td>"+str(r["move_type"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>"+str(safe(r,"note"))+"</td><td>"+str(safe(r,"created_by"))+"</td></tr>" for r in rows])
+    btns="<a href='/purchases/"+str(fid)+"'><button>Purchases In</button></a> <a href='/harvests/"+str(fid)+"'><button>🌾 Harvest In</button></a> <a href='/stock/"+str(fid)+"'><button>Daily Use Out</button></a> <a href='/sales/"+str(fid)+"'><button>Sales Out</button></a>"
+    return STYLE+top("Stores")+"<div class='card'><h2>🏪 Stores — What Is Physically In Store</h2><p class='muted'>View only. No manual entry here, to prevent double-counting. Purchases and Harvests bring stock in; Daily Use and Sales take stock out.</p>"+btns+"<h3>Store Balance At A Glance</h3><table><tr><th>Item</th><th>Total In</th><th>Total Out</th><th>In Store Now</th></tr>"+(summ or "<tr><td colspan='4'>Nothing in store yet.</td></tr>")+"</table><h3>Recent Store Movements</h3><table><tr><th>Date</th><th>Item</th><th>Movement</th><th>Qty</th><th>Note</th><th>By</th></tr>"+(tr or "<tr><td colspan='6'>No movements yet.</td></tr>")+"</table><br>"+back_btn("/farm-view/"+str(fid))+"</div>"+page_end()
 @app.route("/requests/<int:fid>", methods=["GET","POST"])
 def reqs(fid):
     if not login_required(): return redirect("/login")
