@@ -161,7 +161,7 @@ def log_edit(table,rid,field,old,new,farm_id=None):
     except: pass
 def byline(r): return str(safe(r,"created_by") or "")
 def chain_html(): return "<div class='chain'>CHAIN: Manager → Supervisor (Scrutinise + Note) → MD/CEO (View + Final Accept) &nbsp;|&nbsp; MD Directives → Supervisor → Manager &nbsp;|&nbsp; MD Rejects → Back to Supervisor (Supervisor decides) &nbsp;|&nbsp; Rejected Requests Stay PENDING Until Settled</div>"
-    def directive_html(d, show_reply=True):
+def directive_html(d, show_reply=True):
     h="<div class='directive'><b>📩 From "+str(d["from_role"])+" ("+str(safe(d,"created_by"))+") → To "+str(d["to_role"])+"</b> — "+str(d["date"])+"<br>"+str(d["message"])+"</div>"
     if safe(d,"reply_text"):
         h+="<div class='reply'><b>↩️ Reply from "+str(safe(d,"reply_by"))+"</b> — "+str(safe(d,"reply_date"))+"<br>"+str(safe(d,"reply_text"))+"</div>"
@@ -224,7 +224,7 @@ def setup_profile():
     return STYLE+"<div class='card' style='max-width:480px;margin:30px auto'><h2>Welcome! Set Up Your Profile</h2><p class='muted'>One-time. Username will be <b>firstname_lastname</b>.</p><form method='post'><label>First Name</label><input name='first_name' value='"+str(safe(u,'first_name'))+"' required><label>Last Name</label><input name='last_name' value='"+str(safe(u,'last_name'))+"' required><label>New Password</label><input name='new_password' type='password' required><label>Confirm New Password</label><input name='confirm_password' type='password' required><button>Save My Profile</button></form><p class='muted'>Example: John + Okafor → <b>john_okafor</b></p></div>"
 @app.route("/logout")
 def logout(): session.clear(); return redirect("/login")
-  @app.route("/dashboard")
+@app.route("/dashboard")
 def dashboard():
     if not login_required(): return redirect("/login")
     if role()=="MD/CEO": return redirect("/md")
