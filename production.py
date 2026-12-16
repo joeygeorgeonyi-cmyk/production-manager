@@ -699,8 +699,14 @@ def harvests_page(fid):
 def purchases_page(fid):
     if not login_required(): return redirect("/login")
     conn=get_db(); ftid=request.args.get("farm_type_id") or request.form.get("farm_type_id"); uid=request.args.get("unit_id") or request.form.get("unit_id")
+    if uid:
+        ur=conn.execute("SELECT * FROM units WHERE id=?",(uid,)).fetchone()
+        if ur: ftid=str(ur["farm_type_id"])
     if request.method=="POST":
         qty=_f(request.form.get("qty")); price=_f(request.form.get("price_per_unit")); total=qty*price
+        if uid:
+            ur=conn.execute("SELECT * FROM units WHERE id=?",(uid,)).fetchone()
+            if ur: ftid=str(ur["farm_type_id"])
         conn.execute("INSERT INTO purchases (farm_id,farm_type_id,unit_id,date,item,category,qty,unit,price_per_unit,total,supplier,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),request.form.get("item"),request.form.get("category"),qty,request.form.get("unit"),price,total,request.form.get("supplier"),session.get("username")))
         conn.execute("INSERT INTO stock_moves (farm_id,farm_type_id,unit_id,date,item,move_type,qty,unit,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),request.form.get("item"),"Purchase In",qty,request.form.get("unit"),"Purchase - "+str(request.form.get("supplier","")),session.get("username")))
         conn.commit(); return redirect("/purchases/"+str(fid)+"?farm_type_id="+(ftid or "")+"&unit_id="+(uid or ""))
@@ -708,7 +714,10 @@ def purchases_page(fid):
     tr=""
     for r in rows: tr+="<tr><td>"+str(r["date"])+"</td><td>"+str(r["item"])+"</td><td>"+str(r["category"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>N"+str(round(float(r["price_per_unit"] or 0)))+"</td><td><b>N"+str(round(float(r["total"] or 0)))+"</b></td><td>"+str(safe(r,"supplier"))+"</td></tr>"
     if not tr: tr="<tr><td colspan='7'>No purchases yet.</td></tr>"
-    return STYLE+top("Purchases")+"<div class='card'><h2>Purchases - Clear, No Ambiguity</h2><p class='muted'>Total = Qty x Price (auto). Buying adds to Stock automatically.</p><form method='post'><input type='hidden' name='farm_type_id' value='"+str(ftid or "")+"'><input type='hidden' name='unit_id' value='"+str(uid or "")+"'><label>Item (e.g. Layers Feed, Pig Feed, Catfish Feed, Seeds, Fertilizer, Drugs, Fingerlings)</label><input name='item' required><label>Category</label><select name='category'><option>Feed</option><option>Seeds</option><option>Fertilizer</option><option>Drugs / Medication</option><option>Fingerlings</option><option>Animals / Birds</option><option>Equipment</option><option>Other</option></select><label>Quantity</label><input name='qty' type='number' step='any' required><label>Unit</label><select name='unit'><option>Bags</option><option>KG</option><option>Pieces</option><option>Crates</option><option>Litres</option><option>Heads</option><option>Birds</option><option>Baskets</option><option>Measures</option><option>Mudus</option><option>Trees</option><option>Stands</option><option>Bunches</option><option>Tubers</option><option>Plots</option><option>Heaps</option><option>Fish</option><option>Kegs</option></select><label>Price Per Unit (N)</label><input name='price_per_unit' type='number' step='any' required><label>Supplier</label><input name='supplier'><button>Save Purchase</button></form><table><tr><th>Date</th><th>Item</th><th>Category</th><th>Qty</th><th>Price / Unit</th><th>Total</th><th>Supplier</th></tr>"+tr+"</table><br><a href='/farm-view/"+str(fid)+"'><button class='grey'>Back to Farm</button></a></div>"+page_end()
+    uopts="<option value=''>-- General / Unassigned --</option>"
+    for u in conn.execute("SELECT * FROM units WHERE farm_id=? ORDER BY name",(fid,)).fetchall():
+        uopts+="<option value='"+str(u["id"])+"'"+(" selected" if str(u["id"])==str(uid) else "")+">"+str(u["name"])+"</option>"
+    return STYLE+top("Purchases")+"<div class='card'><h2>🛒 Purchases — "+farm["name"]+"</h2><p class='muted'>Record what you buy. This adds to Stock / Stores and records expense.</p><form method='post'><label>For Unit (Batch/Plot)</label><select name='unit_id'>"+uopts+"</select><label>Item</label><input name='item' placeholder='e.g. Feed, Fertilizer' required><div class='grid'><div><label>Qty</label><input name='qty' type='number' step='any' required></div><div><label>Unit</label><input name='unit' placeholder='bags, kg, litres' required></div><div><label>Unit Cost ₦</label><input name='unit_cost' type='number' step='any' value='0'></div></div><label>Supplier</label><input name='supplier'><label>Date</label><input name='date' type='date' value='"+today()+"'><label>Note</label><input name='note'><button>Save Purchase</button></form></div><div class='card'><h3>Purchase History</h3><table><tr><th>Date</th><th>Item</th><th>Qty</th><th>Unit Cost</th><th>Total</th><th>Supplier</th><th>Note</th><th>Action</th></tr>"+tr+"</table><br>"+back_btn("/farm/"+str(fid),"Back to Farm")+"</div>"+page_end()
 @app.route("/stock/<int:fid>", methods=["GET","POST"])
 def stock_page(fid):
     if not login_required(): return redirect("/login")
