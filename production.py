@@ -712,12 +712,26 @@ def purchases_page(fid):
         conn.commit(); return redirect("/purchases/"+str(fid)+"?farm_type_id="+(ftid or "")+"&unit_id="+(uid or ""))
     rows=conn.execute("SELECT * FROM purchases WHERE farm_id=? ORDER BY id DESC LIMIT 50",(fid,)).fetchall()
     tr=""
-    for r in rows: tr+="<tr><td>"+str(r["date"])+"</td><td>"+str(r["item"])+"</td><td>"+str(r["category"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>N"+str(round(float(r["price_per_unit"] or 0)))+"</td><td><b>N"+str(round(float(r["total"] or 0)))+"</b></td><td>"+str(safe(r,"supplier"))+"</td></tr>"
+    for r in rows: tr+="<tr><td>"+str(r["date"])+"</td><td>"+str(r["item"])+"</td><td>"+str(r["category"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>N"+str(round(float(r["price_per_unit"] or 0)))+"</td><td><b>N"+str(round(float(r["total"] or 0)))+"</b></td><td>"+str(safe(r,"supplier"))+"</td><td>"+edit_btn("/edit-purchase/"+str(r["id"]),"Edit")+"</td></tr>"   
     if not tr: tr="<tr><td colspan='7'>No purchases yet.</td></tr>"
     uopts="<option value=''>-- General / Unassigned --</option>"
     for u in conn.execute("SELECT * FROM units WHERE farm_id=? ORDER BY name",(fid,)).fetchall():
         uopts+="<option value='"+str(u["id"])+"'"+(" selected" if str(u["id"])==str(uid) else "")+">"+str(u["name"])+"</option>"
-    return STYLE+top("Purchases")+"<div class='card'><h2>🛒 Purchases — "+"</h2><p class='muted'>Record what you buy. This adds to Stock / Stores and records expense.</p><form method='post'><label>For Unit (Batch/Plot)</label><select name='unit_id'>"+uopts+"</select><label>Item</label><input name='item' placeholder='e.g. Feed, Fertilizer' required><div class='grid'><div><label>Qty</label><input name='qty' type='number' step='any' required></div><div><label>Unit</label><input name='unit' placeholder='bags, kg, litres' required></div><div><label>Unit Cost ₦</label><input name='price_per_unit' type='number' step='any' value='0'></div></div><label>Supplier</label><input name='supplier'><label>Date</label><input name='date' type='date' value='"+today_str()+"'><label>Note</label><input name='note'><button>Save Purchase</button></form></div><div class='card'><h3>Purchase History</h3><table><tr><th>Date</th><th>Item</th><th>Category</th><th>Qty</th><th>Unit Cost</th><th>Total</th><th>Supplier</th></tr>"+tr+"</table><br>"+back_btn("/farm-view/"+str(fid),"Back to Farm")+"</div>"+page_end()
+    return STYLE+top("Purchases")+"<div class='card'><h2>🛒 Purchases — "+"</h2><p class='muted'>Record what you buy. This adds to Stock / Stores and records expense.</p><form method='post'><label>For Unit (Batch/Plot)</label><select name='unit_id'>"+uopts+"</select><label>Item</label><input name='item' placeholder='e.g. Feed, Fertilizer' required><div class='grid'><div><label>Qty</label><input name='qty' type='number' step='any' required></div><div><label>Unit</label><input name='unit' placeholder='bags, kg, litres' required></div><div><label>Unit Cost ₦</label><input name='price_per_unit' type='number' step='any' value='0'></div></div><label>Supplier</label><input name='supplier'><label>Date</label><input name='date' type='date' value='"+today_str()+"'><label>Note</label><input name='note'><button>Save Purchase</button></form></div><div class='card'><h3>Purchase History</h3><table><tr><th>Date</th><th>Item</th><th>Category</th><th>Qty</th><th>Unit Cost</th><th>Total</th><th>Supplier</th><th>Action</th></tr>"+tr+"</table><br>"+back_btn("/farm-view/"+str(fid),"Back to Farm")+"</div>"+page_end()
+@app.route("/edit-purchase/<int:pid>", methods=["GET","POST"])
+def edit_purchase(pid):
+    if not login_required(): return redirect("/login")
+    if not only_manager(): return redirect("/farm")
+    conn=get_db(); p=conn.execute("SELECT * FROM purchases WHERE id=?",(pid,)).fetchone()
+    if not p: return redirect("/farm")
+    if request.method=="POST":
+        qty=_f(request.form.get("qty")); price=_f(request.form.get("price_per_unit")); total=qty*price
+        new={"date":request.form.get("date"),"item":request.form.get("item"),"category":request.form.get("category"),"qty":qty,"unit":request.form.get("unit"),"price_per_unit":price,"total":total,"supplier":request.form.get("supplier")}
+        for field in new:
+            if str(p[field])!=str(new[field]): log_edit("purchases",pid,field,p[field],new[field],p["farm_id"])
+        conn.execute("UPDATE purchases SET date=?,item=?,category=?,qty=?,unit=?,price_per_unit=?,total=?,supplier=? WHERE id=?",(new["date"],new["item"],new["category"],qty,new["unit"],price,total,new["supplier"],pid)); conn.commit(); return redirect("/purchases/"+str(p["farm_id"]))
+    return STYLE+top("Edit Purchase")+"<div class='card'><form method='post'><label>Date</label><input name='date' type='date' value=\""+str(p["date"] or "")+"\"><label>Item</label><input name='item' value=\""+str(p["item"] or "")+"\" required><label>Category</label><input name='category' value=\""+str(p["category"] or "")+"\"><div class='grid'><div><label>Qty</label><input name='qty' type='number' step='any' value=\""+str(p["qty"] or 0)+"\"></div><div><label>Unit</label><input name='unit' value=\""+str(p["unit"] or "")+"\"></div><div><label>Unit Cost ₦</label><input name='price_per_unit' type='number' step='any' value=\""+str(p["price_per_unit"] or 0)+"\"></div></div><label>Supplier</label><input name='supplier' value=\""+str(safe(p,"supplier"))+"\"><button>Save Changes (Edit Logged)</button></form>"+back_btn("/purchases/"+str(p["farm_id"]),"Back to Purchases")+"</div>"+page_end()
+
 @app.route("/stock/<int:fid>", methods=["GET","POST"])
 def stock_page(fid):
     if not login_required(): return redirect("/login")
