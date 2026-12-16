@@ -438,9 +438,11 @@ def farm_view(fid):
     if not rr: rr="<tr><td colspan='6'>No reports yet.</td></tr>"
     eb="<a href=\"/daily-report/"+str(fid)+"\"><button>New Daily Report</button></a>" if only_manager() else "<p class='muted'>Only Manager enters Daily Report.</p>"
     eb+=" <a href=\"/farm-types/"+str(fid)+"\"><button class='purple'>🏡 Farm Types (Tconnectprops)</button></a> <a href=\"/finance/"+str(fid)+"\"><button class='purple'>📊 Finance At A Glance</button></a> <a href=\"/purchases/"+str(fid)+"\"><button>Purchases</button></a> <a href=\"/stock/"+str(fid)+"\"><button>Stock</button></a> <a href=\"/sales/"+str(fid)+"\"><button>Sales</button></a> <a href=\"/expenses/"+str(fid)+"\"><button>Expenses</button></a> <a href=\"/requests/"+str(fid)+"\"><button>Requests & Reports</button></a> <a href=\"/stores/"+str(fid)+"\"><button>Stores</button></a> <a href=\"/reports/"+str(fid)+"\"><button>📅 View Reports by Period</button></a> <a href=\"/edit-history/"+str(fid)+"\"><button class='grey'>Edit History</button></a>"
+    eb+=" <a href=\"/harvests/"+str(fid)+"\"><button>🌾 Harvests</button></a>"
     bf=""
     if only_manager(): bf="<div class='card'><b>Add Batch / Flock / Crop</b><form method='post' action='/create-batch'><input type='hidden' name='farm_id' value='"+str(fid)+"'><label>Name</label><input name='name' required><label>Type</label><select name='batch_type'><option>Birds - Layers</option><option>Birds - Broilers</option><option>Crop - Cucumber</option><option>Crop - Beans</option><option>Crop - Maize</option><option>Crop - Other</option><option>Fish - Catfish</option><option>Pigs</option><option>Cattle</option></select><label>Opening Stock</label><input name='opening_stock' type='number' step='any' value='0'><label>Unit</label><select name='unit'><option>Birds</option><option>Crates</option><option>Plots</option><option>Heaps</option><option>KG</option><option>Fish</option><option>Bags</option><option>Baskets</option><option>Measures</option><option>Mudus</option><option>Trees</option><option>Stands</option><option>Bunches</option><option>Tubers</option><option>Pieces</option><option>Litres</option><option>Heads</option></select><button>Add Batch</button></form></div>"   
     return STYLE+top(str(farm["name"]))+chain_html()+"<div class='card'><h3>📩 Directives For You — Reply Here</h3>"+directives_for_my_role()+"</div>"+"<div class='card'><b>"+str(farm["name"])+"</b> <span class='muted'>- "+str(farm["farm_type"])+" | "+str(farm["location"])+"</span><br><div class='grid'><div class='stat'>Total Birds<br><b>"+str(total_birds)+"</b></div><div class='stat'>Batches<br><b>"+str(len(batches))+"</b></div><div class='stat'>Reports<br><b>"+str(len(reports))+"</b></div></div><br>"+eb+" "+back_btn("/farm","Back to Farms")+"</div>"+bf+"<div class='card'><b>Batches</b><table><tr><th>Name</th><th>Type</th><th>Current Stock</th><th>Status</th><th>Edit</th></tr>"+br+"</table></div><div class='card'><b>Last 10 Daily Reports + Proof Status</b><table><tr><th>Date</th><th>Bird Stock</th><th>Feeding</th><th>Eggs</th><th>Proof Status</th><th>By / Edit / Print</th></tr>"+rr+"</table></div>"+page_end()    
+
 @app.route("/create-batch", methods=["POST"])
 def create_batch():
     if not login_required(): return redirect("/login")
@@ -652,6 +654,25 @@ def unit_view(uid):
     fid=u["farm_id"]; ftid=u["farm_type_id"]; tot=finance_totals(fid, ftid, uid)
     h="<div class='card'><h2>"+str(u["name"])+" - "+str(u["unit_type"])+"</h2><p class='muted'>Farm Type: "+str(ft["name"] if ft else "")+" | Current Stock: <b>"+str(u["current_qty"])+" "+str(u["unit"])+"</b></p><div class='grid'><div class='stat'>Sales<br><b>N"+str(round(tot['sales']))+"</b></div><div class='stat'>Purchases<br><b>N"+str(round(tot['purchases']))+"</b></div><div class='stat'>Profit<br><b>N"+str(round(tot['profit']))+"</b></div></div><br><a href='/purchases/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button>Purchases</button></a> <a href='/stock/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button>Stock / Daily Use</button></a> <a href='/sales/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button>Sales</button></a> <a href='/expenses/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button>Expenses</button></a> <a href='/finance/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button class='purple'>Finance</button></a></div>"
     return STYLE+top(str(u["name"]))+h+back_btn("/farm-type-view/"+str(ftid))+page_end()
+@app.route("/harvests/<int:fid>", methods=["GET","POST"])
+def harvests_page(fid):
+    if not login_required(): return redirect("/login")
+    conn=get_db()
+    if request.method=="POST":
+        uid=request.form.get("unit_id") or None
+        ftid=None
+        if uid:
+            u=conn.execute("SELECT * FROM units WHERE id=?",(uid,)).fetchone()
+            ftid=u["farm_type_id"] if u else None
+        conn.execute("INSERT INTO harvests (farm_id,farm_type_id,unit_id,date,product,qty,unit,note,created_by) VALUES (?,?,?,?,?,?,?,?,?)",(fid,ftid,uid,today_str(),request.form.get("product"),_f(request.form.get("qty")),request.form.get("unit"),request.form.get("note"),session.get("username"))); conn.commit(); return redirect("/harvests/"+str(fid))
+    units=conn.execute("SELECT * FROM units WHERE farm_id=? ORDER BY id DESC",(fid,)).fetchall()
+    uo="".join(["<option value='"+str(u["id"])+"'>"+str(u["name"])+" ("+str(u["current_qty"])+" "+str(u["unit"])+")</option>" for u in units])
+    rows=conn.execute("SELECT * FROM harvests WHERE farm_id=? ORDER BY id DESC",(fid,)).fetchall()
+    tr="".join(["<tr><td>"+str(r["date"])+"</td><td>"+str(r["product"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>"+str(safe(r,"note"))+"</td><td>"+str(safe(r,"created_by"))+"</td></tr>" for r in rows])
+    totals=conn.execute("SELECT product,unit,SUM(qty) AS total FROM harvests WHERE farm_id=? GROUP BY product,unit",(fid,)).fetchall()
+    tt="".join(["<div class='stat'>"+str(t["product"])+"<br><b>"+str(t["total"])+" "+str(t["unit"])+"</b></div>" for t in totals])
+    form="<form method='post'><label>Production Unit (e.g. Layers Batch 1, Pawpaw Plot A)</label><select name='unit_id'>"+uo+"</select><label>Harvest Product</label><select name='product'><option>Eggs</option><option>Pawpaw Fruits</option><option>Palm Bunches</option><option>Plantain Bunches</option><option>Banana Bunches</option><option>Other</option></select><label>Quantity Harvested</label><input name='qty' type='number' step='any' required><label>Unit</label><select name='unit'><option>Crates</option><option>Pieces</option><option>Bunches</option><option>Kg</option><option>Bags</option></select><label>Note</label><input name='note'><button>Record Harvest</button></form>"
+    return STYLE+top("Harvests")+"<div class='card'><h2>🌾 Harvest Stock — Separate From Birds/Trees</h2><p class='muted'>Eggs in Crates/Pieces, Pawpaw in Pieces, Palm/Plantain/Banana in Bunches.</p><div class='grid'>"+tt+"</div>"+form+"<table><tr><th>Date</th><th>Product</th><th>Qty</th><th>Note</th><th>By</th></tr>"+(tr or "<tr><td colspan='5'>No harvest yet.</td></tr>")+"</table><br>"+back_btn("/farm-view/"+str(fid))+"</div>"+page_end()
 @app.route("/purchases/<int:fid>", methods=["GET","POST"])
 def purchases_page(fid):
     if not login_required(): return redirect("/login")
