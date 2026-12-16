@@ -84,7 +84,7 @@ def init_db():
         ex("CREATE TABLE IF NOT EXISTS stock_moves (id SERIAL PRIMARY KEY, farm_id INTEGER, farm_type_id INTEGER, unit_id INTEGER, date TEXT, item TEXT, move_type TEXT, qty DOUBLE PRECISION DEFAULT 0, unit TEXT, balance_after DOUBLE PRECISION DEFAULT 0, note TEXT, created_by TEXT)")
         ex("CREATE TABLE IF NOT EXISTS sales (id SERIAL PRIMARY KEY, farm_id INTEGER, farm_type_id INTEGER, unit_id INTEGER, date TEXT, item TEXT, sale_type TEXT, qty DOUBLE PRECISION DEFAULT 0, unit TEXT, price_per_unit DOUBLE PRECISION DEFAULT 0, total DOUBLE PRECISION DEFAULT 0, buyer TEXT, created_by TEXT)")
         ex("CREATE TABLE IF NOT EXISTS expenses (id SERIAL PRIMARY KEY, farm_id INTEGER, farm_type_id INTEGER, unit_id INTEGER, date TEXT, title TEXT, category TEXT, amount DOUBLE PRECISION DEFAULT 0, note TEXT, created_by TEXT)")
-        ex("CREATE TABLE IF NOT EXISTS requests (id SERIAL PRIMARY KEY, farm_id INTEGER, req_type TEXT, title TEXT, amount DOUBLE PRECISION DEFAULT 0, details TEXT, notes TEXT, status TEXT, created_by TEXT, created_role TEXT, supervisor_note TEXT, md_note TEXT, date TEXT)")
+                ex("CREATE TABLE IF NOT EXISTS requests (id SERIAL PRIMARY KEY, farm_id INTEGER, req_type TEXT, title TEXT, amount DOUBLE PRECISION DEFAULT 0, details TEXT, notes TEXT, status TEXT, created_by TEXT, created_role TEXT, supervisor_note TEXT, md_note TEXT, date TEXT)")
         ex("CREATE TABLE IF NOT EXISTS period_reports (id SERIAL PRIMARY KEY, farm_id INTEGER, period_type TEXT, title TEXT, content TEXT, status TEXT, created_by TEXT, supervisor_note TEXT, md_note TEXT, date TEXT, start_date TEXT, end_date TEXT)")
         ex("CREATE TABLE IF NOT EXISTS directives (id SERIAL PRIMARY KEY, farm_id INTEGER, from_role TEXT, to_role TEXT, message TEXT, date TEXT, created_by TEXT, reply_text TEXT DEFAULT '', reply_by TEXT DEFAULT '', reply_date TEXT DEFAULT '')")
         ex("CREATE TABLE IF NOT EXISTS edit_history (id SERIAL PRIMARY KEY, table_name TEXT, record_id INTEGER, field_name TEXT, old_value TEXT, new_value TEXT, edited_by TEXT, edited_at TEXT, farm_id INTEGER)")
@@ -119,7 +119,7 @@ def init_db():
     c.execute("CREATE TABLE IF NOT EXISTS expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, farm_id INTEGER, farm_type_id INTEGER, unit_id INTEGER, date TEXT, title TEXT, category TEXT, amount REAL DEFAULT 0, note TEXT, created_by TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS requests (id INTEGER PRIMARY KEY AUTOINCREMENT, farm_id INTEGER, req_type TEXT, title TEXT, amount REAL DEFAULT 0, details TEXT, notes TEXT, status TEXT, created_by TEXT, created_role TEXT, supervisor_note TEXT, md_note TEXT, date TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS period_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, farm_id INTEGER, period_type TEXT, title TEXT, content TEXT, status TEXT, created_by TEXT, supervisor_note TEXT, md_note TEXT, date TEXT, start_date TEXT, end_date TEXT)")
-    c.execute("CREATE TABLE IF NOT EXISTS directives (id INTEGER PRIMARY KEY AUTOINCREMENT, farm_id INTEGER, from_role TEXT, to_role TEXT, message TEXT, date TEXT, created_by TEXT, reply_text TEXT DEFAULT '', reply_by TEXT DEFAULT '', reply_date TEXT DEFAULT '')")
+        c.execute("CREATE TABLE IF NOT EXISTS directives (id INTEGER PRIMARY KEY AUTOINCREMENT, farm_id INTEGER, from_role TEXT, to_role TEXT, message TEXT, date TEXT, created_by TEXT, reply_text TEXT DEFAULT '', reply_by TEXT DEFAULT '', reply_date TEXT DEFAULT '')")
     c.execute("CREATE TABLE IF NOT EXISTS edit_history (id INTEGER PRIMARY KEY AUTOINCREMENT, table_name TEXT, record_id INTEGER, field_name TEXT, old_value TEXT, new_value TEXT, edited_by TEXT, edited_at TEXT, farm_id INTEGER)")
     if not c.execute("SELECT * FROM users").fetchone():
         for u,p,r,n in [("mdceo","md123","MD/CEO","MD/CEO"),("supervisor","sup123","Supervisor","Supervisor"),("manager","man123","Manager","Manager")]:
@@ -149,7 +149,7 @@ def top(title):
     if r=="MD/CEO":
         dir_link="<a href='/directives' style='background:#fff;color:"+colour+";padding:6px 10px;border-radius:8px;margin-right:8px'>📩 Directives</a>"
     return "<div class='logo-bar'>"+tconnectprops_logo_html(36)+"<div><b>"+FARM_NAME+"</b><br><span class='muted'>"+FARM_LOCATION+"</span></div></div><div class='top' style='background:"+colour+"'><b>"+label+" - "+str(title)+"</b><span><a href='"+dash+"' style='background:#fff;color:"+colour+";padding:6px 10px;border-radius:8px;margin-right:8px'>My Dashboard</a>"+dir_link+str(u)+" ("+r+") | <a href='/logout'>Logout</a></span></div>"
-def page_end(): return "<p class='omeyi'>"+tconnectprops_logo_html(28)+"<span>"+FARM_NAME+" | "+FARM_LOCATION+" | Farm Management System | Powered by Tconnectprops | Farm Only</span></p>"
+def page_end(): return "<p class='omeyi'>"+tconnectprops_logo_html(28)+"<span>"+FARM_NAME+" | "+FARM_LOCATION+" | Farm Management System | Powered by Omeyi | Farm Only</span></p>"
 def login_required(): return "username" in session
 def role(): return session.get("role","")
 def only_manager(): return role()=="Manager"
@@ -160,8 +160,8 @@ def log_edit(table,rid,field,old,new,farm_id=None):
         conn=get_db(); conn.execute("INSERT INTO edit_history (table_name,record_id,field_name,old_value,new_value,edited_by,edited_at,farm_id) VALUES (?,?,?,?,?,?,?,?)",(table,rid,field,str(old),str(new),session.get("username",""),today_str(),farm_id)); conn.commit()
     except: pass
 def byline(r): return str(safe(r,"created_by") or "")
-def chain_html(): return "<div class='chain'>CHAIN: Manager → Supervisor (Scrutinise + Note) → MD/CEO (View + Final Accept) &nbsp;|&nbsp; MD Directives → Supervisor → Manager &nbsp;|&nbsp; MD Rejects → Back to Supervisor (Supervisor decides)</div>"
-def directive_html(d, show_reply=True):
+def chain_html(): return "<div class='chain'>CHAIN: Manager → Supervisor (Scrutinise + Note) → MD/CEO (View + Final Accept) &nbsp;|&nbsp; MD Directives → Supervisor → Manager &nbsp;|&nbsp; MD Rejects → Back to Supervisor (Supervisor decides) &nbsp;|&nbsp; Rejected Requests Stay PENDING Until Settled</div>"
+    def directive_html(d, show_reply=True):
     h="<div class='directive'><b>📩 From "+str(d["from_role"])+" ("+str(safe(d,"created_by"))+") → To "+str(d["to_role"])+"</b> — "+str(d["date"])+"<br>"+str(d["message"])+"</div>"
     if safe(d,"reply_text"):
         h+="<div class='reply'><b>↩️ Reply from "+str(safe(d,"reply_by"))+"</b> — "+str(safe(d,"reply_date"))+"<br>"+str(safe(d,"reply_text"))+"</div>"
@@ -203,7 +203,7 @@ def login():
             return redirect("/dashboard")
         err="Wrong username or password. Try again."
     err_html="<p style='background:#fee2e2;color:#b91c1c;padding:10px;border-radius:10px;margin-top:18px'>"+err+"</p>" if err else ""
-    return STYLE+"<div style='max-width:480px;margin:30px auto;padding:0 14px'><div style='background:#fff;border-radius:16px;padding:28px 22px;box-shadow:0 8px 30px rgba(0,0,0,0.08);text-align:center'><img src='/omeyi-logo.png' style='height:70px;object-fit:contain'><div style='font-size:16px;font-weight:800;color:#111;margin-top:8px'>Tconnectprops and Farms Nig Ltd</div><div style='color:#64748b;margin:4px 0 2px'>Farm Management System</div><div style='font-size:12px;color:#64748b'>Plot 327, Gaube Ext. Kwali Area Council, FCT - Abuja.</div>"+err_html+"<form method='post' style='text-align:left;margin-top:22px'><label>Username</label><input name='username' required placeholder='Enter username' style='width:100%;padding:13px;border:1.5px solid #e2e8f0;border-radius:10px;margin:6px 0 14px;box-sizing:border-box'><label>Password</label><input name='password' type='password' required placeholder='Enter password' style='width:100%;padding:13px;border:1.5px solid #e2e8f0;border-radius:10px;margin:6px 0 18px;box-sizing:border-box'><button style='width:100%;padding:14px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-size:17px;font-weight:800'>Login</button></form></div><div style='text-align:center;font-size:12px;color:#94a3b8;margin-top:16px'>MD/CEO: mdceo / md123 | Supervisor: supervisor / sup123 | Manager: manager / man123</div></div>"
+    return STYLE+"<div style='max-width:480px;margin:30px auto;padding:0 14px'><div style='background:#fff;border-radius:16px;padding:28px 22px;box-shadow:0 8px 30px rgba(0,0,0,0.08);text-align:center'><img src='/omeyi-logo.png' style='height:70px;object-fit:contain'><div style='font-size:16px;font-weight:800;color:#111;margin-top:8px'>Tconnectprops and Farms Nig Ltd</div><div style='color:#64748b;margin:4px 0 2px'>Farm Management System</div><div style='font-size:12px;color:#64748b'>Plot 327, Gaube Ext. Kwali Area Council, FCT - Abuja.</div>"+err_html+"<form method='post' style='text-align:left;margin-top:22px'><label>Username</label><input name='username' required placeholder='Enter username' style='width:100%;padding:13px;border:1.5px solid #e2e8f0;border-radius:10px;margin:6px 0 14px;box-sizing:border-box'><label>Password</label><input name='password' type='password' required placeholder='Enter password' style='width:100%;padding:13px;border:1.5px solid #e2e8f0;border-radius:10px;margin:6px 0 18px;box-sizing:border-box'><button style='width:100%;padding:14px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-size:17px;font-weight:800'>Login</button></form></div><div style='text-align:center;font-size:12px;color:#94a3b8;margin-top:16px'>MD/CEO: mdceo / md123 | Supervisor: supervisor / sup123 | Manager: manager / man123</div></div>"+page_end()
 @app.route("/setup-profile", methods=["GET","POST"])
 def setup_profile():
     if not login_required(): return redirect("/login")
@@ -224,17 +224,16 @@ def setup_profile():
     return STYLE+"<div class='card' style='max-width:480px;margin:30px auto'><h2>Welcome! Set Up Your Profile</h2><p class='muted'>One-time. Username will be <b>firstname_lastname</b>.</p><form method='post'><label>First Name</label><input name='first_name' value='"+str(safe(u,'first_name'))+"' required><label>Last Name</label><input name='last_name' value='"+str(safe(u,'last_name'))+"' required><label>New Password</label><input name='new_password' type='password' required><label>Confirm New Password</label><input name='confirm_password' type='password' required><button>Save My Profile</button></form><p class='muted'>Example: John + Okafor → <b>john_okafor</b></p></div>"
 @app.route("/logout")
 def logout(): session.clear(); return redirect("/login")
-@app.route("/dashboard")
+  @app.route("/dashboard")
 def dashboard():
     if not login_required(): return redirect("/login")
     if role()=="MD/CEO": return redirect("/md")
     if role()=="Supervisor": return redirect("/supervisor")
-    # Manager: go straight to Farm View - never to a missing /manager page
     return redirect("/manager")
-
 @app.route("/manager")
 def manager():
     if not login_required(): return redirect("/login")
+    if not only_manager(): return redirect("/dashboard")
     conn=get_db()
     try:
         farms=conn.execute("SELECT * FROM farms ORDER BY id ASC LIMIT 1").fetchall()
@@ -242,7 +241,6 @@ def manager():
         farms=[]
     if farms:
         return redirect("/farm-view/"+str(farms[0]["id"]))
-    # If no farm exists yet, go to Farms list instead of 404
     return redirect("/farm")
 @app.route("/backup")
 def backup():
@@ -315,14 +313,16 @@ def md_dash():
         conn.execute("INSERT INTO directives (farm_id,from_role,to_role,message,date,created_by) VALUES (?,?,?,?,?,?)",(request.form.get("farm_id"),"MD/CEO","Supervisor",request.form.get("message"),today_str(),session.get("username"))); conn.commit(); return redirect("/md")
     farms=conn.execute("SELECT * FROM farms").fetchall(); fo="".join([f"<option value='{f['id']}'>{f['name']}</option>" for f in farms])
     reqs_md=conn.execute("SELECT * FROM requests WHERE status='Pending MD' ORDER BY id DESC").fetchall()
+    pending_unsettled=conn.execute("SELECT * FROM requests WHERE status LIKE 'Pending%' OR status LIKE 'Rejected%' OR status LIKE 'Returned%' ORDER BY id DESC").fetchall()
     proofs_md=conn.execute("SELECT * FROM daily_reports WHERE proof_status='Pending MD' ORDER BY date DESC LIMIT 10").fetchall()
     h="<div class='role-banner' style='background:#7c3aed'>👑 MD/CEO DASHBOARD — Welcome "+str(session.get("username"))+"</div>"+chain_html()
-    h+="<div class='card'><p class='muted'>You VIEW everything, give FINAL ACCEPT, and give directives to Supervisor only. You do NOT create requests.</p><p><a href='/farm'><button class='purple'>View All Farms</button></a> <a href='/directives'><button class='grey'>📩 All Directives (MD Only)</button></a></p></div>"
+    h+="<div class='card'><p class='muted'>You VIEW everything, give FINAL ACCEPT, and give directives to Supervisor only. You do NOT input Sales, Purchases, Expenses, Stock or Daily Reports.</p><p><a href='/farm'><button class='purple'>View All Farms</button></a> <a href='/directives'><button class='grey'>📩 All Directives (MD Only)</button></a></p></div>"
+    if pending_unsettled: h+="<div class='card' style='border:3px solid #dc2626;background:#fef2f2'><h3>🚨 PENDING / REJECTED REQUESTS — NOT SETTLED, NOT RETIRED</h3>"+"".join(["<p><b>"+str(q["title"])+"</b> — "+str(q["status"])+" — Action still required until Approved by MD.</p>" for q in pending_unsettled])+"</div>"
     h+="<div class='card'><h3>📝 Give Directive — To Supervisor Only</h3><form method='post'><label>Farm</label><select name='farm_id'>"+fo+"</select><label>Directive to Supervisor</label><textarea name='message' placeholder='Supervisor, please...' required></textarea><button class='purple'>Send Directive to Supervisor</button></form></div>"
-    h+="<div class='card'><h3>⏳ Requests Waiting for YOUR Final Approval</h3><p class='muted'>If you reject, it goes BACK to Supervisor — not to Manager. Supervisor will decide what next.</p>"
+    h+="<div class='card'><h3>⏳ Requests Waiting for YOUR Final Approval</h3><p class='muted'>If you reject, it goes BACK to Supervisor as PENDING, not retired. It stays highlighted until settled and finally approved.</p>"
     if not reqs_md: h+="<p class='muted'>No requests waiting for MD.</p>"
     for q in reqs_md:
-        h+="<div style='border:1px solid #e2e8f0;padding:10px;border-radius:10px;margin:6px 0'><b>"+str(q["title"])+"</b> - "+str(q["amount"])+" - By "+str(safe(q,"created_by"))+"<br><span class='muted'>Supervisor Note: "+str(safe(q,"supervisor_note"))+"</span><form method='post' action='/md-decide-request/"+str(q["id"])+"'><label>Your MD Note (required)</label><textarea name='md_note' required></textarea><button name='action' value='approve'>✅ Final Approve</button> <button class='red' name='action' value='reject'>❌ Reject — Return to Supervisor</button></form></div>"
+        h+="<div style='border:2px solid #f59e0b;background:#fffbeb;padding:10px;border-radius:10px;margin:6px 0'><b>🚨 PENDING ACTION: "+str(q["title"])+"</b> - "+str(q["amount"])+" - By "+str(safe(q,"created_by"))+"<br><span class='muted'>Supervisor Note: "+str(safe(q,"supervisor_note"))+"</span><form method='post' action='/md-decide-request/"+str(q["id"])+"'><label>Your MD Note (required)</label><textarea name='md_note' required></textarea><button name='action' value='approve'>✅ Final Approve — Settle & Retire</button> <button class='red' name='action' value='reject'>❌ Reject — Return to Supervisor (Stays Pending)</button></form></div>"
     h+="</div><div class='card'><h3>📋 Proofs Waiting for YOUR Final Accept</h3>"
     if not proofs_md: h+="<p class='muted'>No proofs waiting for MD.</p>"
     for r in proofs_md:
@@ -333,12 +333,12 @@ def md_dash():
 def md_decide_request(rid):
     if not only_md(): return redirect("/dashboard")
     conn=get_db(); act=request.form.get("action"); note=request.form.get("md_note","")
-    st="Approved by MD" if act=="approve" else "Returned to Supervisor by MD"
+    st="Approved by MD" if act=="approve" else "Pending Supervisor - Rejected by MD, Not Settled"
     if act=="approve":
         q=conn.execute("SELECT * FROM requests WHERE id=?",(rid,)).fetchone()
         if q and str(safe(q,"status"))!="Approved by MD":
             amt=_f(safe(q,"amount")); marker="[REQ#"+str(rid)+"]"
-            if str(safe(q,"req_type")) in ["Stock","Feed","Drugs","Medication","Equipment"]:               
+            if str(safe(q,"req_type")) in ["Stock","Feed","Drugs","Medication","Equipment"]:
                 exists=conn.execute("SELECT id FROM purchases WHERE farm_id=? AND supplier LIKE ?",(q["farm_id"],"%"+marker+"%")).fetchone()
                 if not exists and amt>0: conn.execute("INSERT INTO purchases (farm_id,date,item,category,qty,unit,price_per_unit,total,supplier,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(q["farm_id"],today_str(),q["title"],q["req_type"],1,"lot",amt,amt,marker+" Approved Request",safe(q,"created_by")))
             else:
@@ -360,22 +360,24 @@ def supervisor_dash():
         conn.execute("INSERT INTO directives (farm_id,from_role,to_role,message,date,created_by) VALUES (?,?,?,?,?,?)",(request.form.get("farm_id"),"Supervisor","Manager",request.form.get("message"),today_str(),session.get("username"))); conn.commit(); return redirect("/supervisor")
     farms=conn.execute("SELECT * FROM farms").fetchall(); fo="".join([f"<option value='{f['id']}'>{f['name']}</option>" for f in farms])
     reqs_sup=conn.execute("SELECT * FROM requests WHERE status='Pending Supervisor' ORDER BY id DESC").fetchall()
-    returned_sup=conn.execute("SELECT * FROM requests WHERE status='Returned to Supervisor by MD' ORDER BY id DESC").fetchall()
+    returned_sup=conn.execute("SELECT * FROM requests WHERE status LIKE 'Pending Supervisor - Rejected by MD%' OR status='Returned to Supervisor by MD' ORDER BY id DESC").fetchall()
+    pending_manager=conn.execute("SELECT * FROM requests WHERE status LIKE 'Pending Manager%' OR status LIKE 'Rejected by Supervisor%' ORDER BY id DESC").fetchall()
     proofs_sup=conn.execute("SELECT * FROM daily_reports WHERE proof_status='Pending Supervisor' ORDER BY date DESC LIMIT 10").fetchall()
     returned_proofs=conn.execute("SELECT * FROM daily_reports WHERE proof_status='Returned to Supervisor by MD' ORDER BY date DESC LIMIT 10").fetchall()
     h="<div class='role-banner' style='background:#0369a1'>🧢 SUPERVISOR DASHBOARD — Welcome "+str(session.get("username"))+"</div>"+chain_html()
     h+="<div class='card'><h3>📩 Directives FROM MD/CEO To You — Reply Here</h3>"+directives_for_my_role()+"</div>"
     my_sent=conn.execute("SELECT * FROM directives WHERE from_role='Supervisor' ORDER BY id DESC LIMIT 10").fetchall()
     h+="<div class='card'><h3>📩 Your Directives To Manager — Replies Here</h3>"+"".join([directive_html(d, False) for d in my_sent])+"</div>" if my_sent else "<div class='card'><h3>📩 Your Directives To Manager — Replies Here</h3><p class='muted'>No directives sent yet.</p></div>"
-    h+="<div class='card'><p class='muted'>You scrutinise Manager's work, write your note, then send to MD. If MD returns it, YOU decide what next.</p><p><a href='/farm'><button class='blue'>View Farms</button></a></p></div>"
+    h+="<div class='card'><p class='muted'>You scrutinise Manager's work, write your note, then send to MD. You do NOT input Sales, Purchases, Expenses, Stock or Daily Reports. If MD returns a request, YOU decide what next, it stays PENDING until settled.</p><p><a href='/farm'><button class='blue'>View Farms</button></a></p></div>"
+    if pending_manager: h+="<div class='card' style='border:3px solid #dc2626;background:#fef2f2'><h3>🚨 PENDING WITH MANAGER — REJECTED, NOT SETTLED, NOT RETIRED</h3>"+"".join(["<p><b>"+str(q["title"])+"</b> — "+str(q["status"])+"</p>" for q in pending_manager])+"</div>"
     h+="<div class='card'><h3>⏳ Requests Waiting for YOUR Scrutiny</h3>"
     if not reqs_sup: h+="<p class='muted'>No requests waiting for Supervisor.</p>"
     for q in reqs_sup:
-        h+="<div style='border:1px solid #e2e8f0;padding:10px;border-radius:10px;margin:6px 0'><b>"+str(q["title"])+"</b> - "+str(q["amount"])+" - By "+str(safe(q,"created_by"))+"<br>"+str(safe(q,"details"))+"<form method='post' action='/sup-decide-request/"+str(q["id"])+"'><label>Your Supervisor Note (required)</label><textarea name='sup_note' required></textarea><button class='blue' name='action' value='approve'>➡️ Approve & Send to MD</button> <button class='red' name='action' value='reject'>❌ Reject & Return to Manager</button></form></div>"
-    h+="</div><div class='card'><h3>🔄 Returned From MD — YOU Decide</h3><p class='muted'>MD rejected these and sent them back to YOU. You can send back to Manager to fix & resubmit, or fix & resend to MD yourself.</p>"
+        h+="<div style='border:2px solid #f59e0b;background:#fffbeb;padding:10px;border-radius:10px;margin:6px 0'><b>🚨 PENDING ACTION: "+str(q["title"])+"</b> - "+str(q["amount"])+" - By "+str(safe(q,"created_by"))+"<br>"+str(safe(q,"details"))+"<form method='post' action='/sup-decide-request/"+str(q["id"])+"'><label>Your Supervisor Note (required)</label><textarea name='sup_note' required></textarea><button class='blue' name='action' value='approve'>➡️ Approve & Send to MD</button> <button class='red' name='action' value='reject'>❌ Reject & Return to Manager (Stays Pending)</button></form></div>"
+    h+="</div><div class='card' style='border:3px solid #dc2626;background:#fef2f2'><h3>🚨 Returned From MD — PENDING, YOU Decide, NOT RETIRED</h3><p class='muted'>MD rejected these and sent them back to YOU. Send back to Manager to fix & resubmit, or resend to MD. Either way it stays pending until finally approved by MD.</p>"
     if not returned_sup: h+="<p class='muted'>No requests returned from MD.</p>"
     for q in returned_sup:
-        h+="<div style='border:2px solid #f59e0b;padding:10px;border-radius:10px;margin:6px 0'><b>"+str(q["title"])+"</b> - "+str(q["amount"])+" - By "+str(safe(q,"created_by"))+"<br><span class='muted'>MD Note: "+str(safe(q,"md_note"))+"</span><form method='post' action='/sup-decide-returned/"+str(q["id"])+"'><label>Your Supervisor Note (required)</label><textarea name='sup_note' required></textarea><button class='red' name='action' value='return_to_manager'>↩️ Send Back to Manager — Fix & Resubmit</button> <button class='blue' name='action' value='resend_to_md'>➡️ Fix & Resend to MD</button></form></div>"
+        h+="<div style='border:2px solid #dc2626;background:#fff;padding:10px;border-radius:10px;margin:6px 0'><b>🚨 PENDING ACTION: "+str(q["title"])+"</b> - "+str(q["amount"])+" - By "+str(safe(q,"created_by"))+"<br><span class='muted'>MD Note: "+str(safe(q,"md_note"))+"</span><form method='post' action='/sup-decide-returned/"+str(q["id"])+"'><label>Your Supervisor Note (required)</label><textarea name='sup_note' required></textarea><button class='red' name='action' value='return_to_manager'>↩️ Send Back to Manager — Fix & Resubmit (Stays Pending)</button> <button class='blue' name='action' value='resend_to_md'>➡️ Resend to MD</button></form></div>"
     h+="</div><div class='card'><h3>📋 Daily Proofs Waiting for YOUR Scrutiny</h3>"
     if not proofs_sup: h+="<p class='muted'>No proofs waiting.</p>"
     for r in proofs_sup:
@@ -392,18 +394,23 @@ def supervisor_dash():
 def sup_decide_request(rid):
     if not only_sup(): return redirect("/dashboard")
     conn=get_db(); act=request.form.get("action"); note=request.form.get("sup_note","")
-    st="Pending MD" if act=="approve" else "Rejected by Supervisor"
+    st="Pending MD" if act=="approve" else "Pending Manager - Rejected by Supervisor, Not Settled"
     conn.execute("UPDATE requests SET status=?, supervisor_note=? WHERE id=?",(st,note,rid)); conn.commit(); return redirect("/supervisor")
 @app.route("/sup-decide-returned/<int:rid>", methods=["POST"])
 def sup_decide_returned(rid):
     if not only_sup(): return redirect("/dashboard")
     conn=get_db(); act=request.form.get("action"); note=request.form.get("sup_note","")
     if act=="return_to_manager":
-        conn.execute("UPDATE requests SET status=?, supervisor_note=? WHERE id=?",("Rejected by Supervisor - Fix & Resubmit",note,rid))
+        conn.execute("UPDATE requests SET status=?, supervisor_note=? WHERE id=?",("Pending Manager - Rejected, Fix & Resubmit, Not Settled",note,rid))
     else:
         conn.execute("UPDATE requests SET status=?, supervisor_note=? WHERE id=?",("Pending MD",note,rid))
     conn.commit(); return redirect("/supervisor")
-
+@app.route("/sup-decide-proof/<int:rid>", methods=["POST"])
+def sup_decide_proof(rid):
+    if not only_sup(): return redirect("/dashboard")
+    conn=get_db(); act=request.form.get("action"); note=request.form.get("sup_note","")
+    st="Pending MD" if act=="approve" else "Rejected by Supervisor - Fix & Resubmit"
+    conn.execute("UPDATE daily_reports SET proof_status=?, supervisor_note=? WHERE id=?",(st,note,rid)); conn.commit(); return redirect("/supervisor")
 @app.route("/sup-decide-returned-proof/<int:rid>", methods=["POST"])
 def sup_decide_returned_proof(rid):
     if not only_sup(): return redirect("/dashboard")
@@ -428,22 +435,28 @@ def farm_view(fid):
     conn=get_db(); farm=conn.execute("SELECT * FROM farms WHERE id=?",(fid,)).fetchone()
     if not farm: return redirect("/farm")
     batches=conn.execute("SELECT * FROM batches WHERE farm_id=?",(fid,)).fetchall(); reports=conn.execute("SELECT * FROM daily_reports WHERE farm_id=? ORDER BY date DESC, id DESC LIMIT 10",(fid,)).fetchall(); total_birds=sum(float(safe(b,"current_stock") or 0) for b in batches if "Bird" in str(b["batch_type"]))
+    pending_reqs=conn.execute("SELECT * FROM requests WHERE farm_id=? AND (status LIKE 'Pending%' OR status LIKE 'Rejected%' OR status LIKE 'Returned%') ORDER BY id DESC",(fid,)).fetchall()
+    pending_html=""
+    if pending_reqs: pending_html="<div class='card' style='border:3px solid #dc2626;background:#fef2f2'><h3>🚨 PENDING / REJECTED REQUESTS — ACTION REQUIRED, NOT SETTLED, NOT RETIRED</h3>"+"".join(["<p><b>"+str(q["title"])+"</b> — "+str(q["status"])+"</p>" for q in pending_reqs])+"<a href=\"/requests/"+str(fid)+"\"><button class='red'>🚨 Open Pending Requests — Act Now</button></a></div>"
     br=""
-    for b in batches: br+="<tr><td><b>"+str(b["name"])+"</b></td><td>"+str(b["batch_type"])+"</td><td>"+str(b["current_stock"])+" "+str(b["unit"])+"</td><td>"+str(b["status"])+"</td><td>"+edit_btn("/edit-batch/"+str(b["id"]),"Edit")+"</td></tr>"
+    for b in batches: br+="<tr><td><b>"+str(b["name"])+"</b></td><td>"+str(b["batch_type"])+"</td><td>"+str(b["current_stock"])+" "+str(b["unit"])+"</td><td>"+str(b["status"])+"</td><td>"+(edit_btn("/edit-batch/"+str(b["id"]),"Edit") if only_manager() else "<span class='muted'>View only</span>")+"</td></tr>"
     if not br: br="<tr><td colspan='5'>No batches yet.</td></tr>"
     rr=""
     for r in reports:
         ed=edit_btn("/edit-report/"+str(r["id"]),"Edit") if only_manager() else "<span class='muted'>View only</span>"
-        rr+="<tr><td>"+str(r["date"])+"</td><td>Open "+str(r["opening_stock"])+" - Mort "+str(r["mortality"])+" = Close <b>"+str(r["closing_stock"])+"</b></td><td>"+str(r["feed_bags"])+" bags "+str(r["feed_name"])+"</td><td>"+str(r["egg_produced_crates"])+" crates + "+str(r["egg_produced_pieces"])+" eggs</td><td>"+str(safe(r,"proof_status"))+"</td><td><span class='muted'>By "+byline(r)+"</span><br>"+ed+" <a href=\"/print-report-id/"+str(r["id"])+"\" target=\"_blank\"><button>View / Print</button></a></td></tr>"
+        rr+="<tr><td>"+str(r["date"])+"</td><td>Open "+str(r["opening_stock"])+" - Loss "+str(r["mortality"])+" = Close <b>"+str(r["closing_stock"])+"</b></td><td>"+str(r["feed_bags"])+" "+str(r["feed_name"])+"</td><td>"+str(r["egg_produced_crates"])+" crates + "+str(r["egg_produced_pieces"])+" pieces</td><td>"+str(safe(r,"proof_status"))+"</td><td><span class='muted'>By "+byline(r)+"</span><br>"+ed+" <a href=\"/print-report-id/"+str(r["id"])+"\" target=\"_blank\"><button>View / Print</button></a></td></tr>"
     if not rr: rr="<tr><td colspan='6'>No reports yet.</td></tr>"
-    eb="<a href=\"/daily-report/"+str(fid)+"\"><button>New Daily Report</button></a>" if only_manager() else "<p class='muted'>Only Manager enters Daily Report.</p>"
-    eb+=" <a href=\"/farm-types/"+str(fid)+"\"><button class='purple'>🏡 Farm Types (Tconnectprops)</button></a> <a href=\"/finance/"+str(fid)+"\"><button class='purple'>📊 Finance At A Glance</button></a> <a href=\"/purchases/"+str(fid)+"\"><button>Purchases</button></a> <a href=\"/stock/"+str(fid)+"\"><button>Stock</button></a> <a href=\"/sales/"+str(fid)+"\"><button>Sales</button></a> <a href=\"/expenses/"+str(fid)+"\"><button>Expenses</button></a> <a href=\"/requests/"+str(fid)+"\"><button>Requests & Reports</button></a> <a href=\"/stores/"+str(fid)+"\"><button>Stores</button></a> <a href=\"/reports/"+str(fid)+"\"><button>📅 View Reports by Period</button></a> <a href=\"/edit-history/"+str(fid)+"\"><button class='grey'>Edit History</button></a>"
-    eb+=" <a href=\"/harvests/"+str(fid)+"\"><button>🌾 Harvests</button></a>"
+    if only_manager():
+        eb="<a href=\"/daily-report/"+str(fid)+"\"><button>New Daily Report</button></a>"
+        eb+=" <a href=\"/farm-types/"+str(fid)+"\"><button class='purple'>🏡 Farm Types (Tconnectprops)</button></a> <a href=\"/finance/"+str(fid)+"\"><button class='purple'>📊 Finance At A Glance</button></a> <a href=\"/purchases/"+str(fid)+"\"><button>Purchases</button></a> <a href=\"/stock/"+str(fid)+"\"><button>Stock</button></a> <a href=\"/sales/"+str(fid)+"\"><button>Sales</button></a> <a href=\"/expenses/"+str(fid)+"\"><button>Expenses</button></a> <a href=\"/requests/"+str(fid)+"\"><button>Requests & Reports</button></a> <a href=\"/stores/"+str(fid)+"\"><button>Stores</button></a> <a href=\"/reports/"+str(fid)+"\"><button>📅 View Reports by Period</button></a> <a href=\"/edit-history/"+str(fid)+"\"><button class='grey'>Edit History</button></a>"
+        eb+=" <a href=\"/harvests/"+str(fid)+"\"><button>🌾 Harvests</button></a>"
+    else:
+        eb="<p class='muted'><b>View Only:</b> Only Manager inputs Daily Reports, Sales, Purchases, Expenses, Stock and Harvests.</p>"
+        eb+=" <a href=\"/farm-types/"+str(fid)+"\"><button class='purple'>🏡 View Farm Types</button></a> <a href=\"/finance/"+str(fid)+"\"><button class='purple'>📊 Finance At A Glance</button></a> <a href=\"/requests/"+str(fid)+"\"><button>View Requests & Reports</button></a> <a href=\"/reports/"+str(fid)+"\"><button>📅 View Reports by Period</button></a> <a href=\"/edit-history/"+str(fid)+"\"><button class='grey'>Edit History</button></a>"
     eb+=" <a href=\"/general-stock\"><button class='purple'>📦 General Stock Report</button></a>"
     bf=""
-    if only_manager(): bf="<div class='card'><b>Add Batch / Flock / Crop</b><form method='post' action='/create-batch'><input type='hidden' name='farm_id' value='"+str(fid)+"'><label>Name</label><input name='name' required><label>Type</label><select name='batch_type'><option>Birds - Layers</option><option>Birds - Broilers</option><option>Crop - Cucumber</option><option>Crop - Beans</option><option>Crop - Maize</option><option>Crop - Other</option><option>Fish - Catfish</option><option>Pigs</option><option>Cattle</option></select><label>Opening Stock</label><input name='opening_stock' type='number' step='any' value='0'><label>Unit</label><select name='unit'><option>Birds</option><option>Crates</option><option>Plots</option><option>Heaps</option><option>KG</option><option>Fish</option><option>Bags</option><option>Baskets</option><option>Measures</option><option>Mudus</option><option>Trees</option><option>Stands</option><option>Bunches</option><option>Tubers</option><option>Pieces</option><option>Litres</option><option>Heads</option></select><button>Add Batch</button></form></div>"   
-    return STYLE+top(str(farm["name"]))+chain_html()+"<div class='card'><h3>📩 Directives For You — Reply Here</h3>"+directives_for_my_role()+"</div>"+"<div class='card'><b>"+str(farm["name"])+"</b> <span class='muted'>- "+str(farm["farm_type"])+" | "+str(farm["location"])+"</span><br><div class='grid'><div class='stat'>Total Birds<br><b>"+str(total_birds)+"</b></div><div class='stat'>Batches<br><b>"+str(len(batches))+"</b></div><div class='stat'>Reports<br><b>"+str(len(reports))+"</b></div></div><br>"+eb+" "+back_btn("/farm","Back to Farms")+"</div>"+bf+"<div class='card'><b>Batches</b><table><tr><th>Name</th><th>Type</th><th>Current Stock</th><th>Status</th><th>Edit</th></tr>"+br+"</table></div><div class='card'><b>Last 10 Daily Reports + Proof Status</b><table><tr><th>Date</th><th>Bird Stock</th><th>Feeding</th><th>Eggs</th><th>Proof Status</th><th>By / Edit / Print</th></tr>"+rr+"</table></div>"+page_end()    
-
+    if only_manager(): bf="<div class='card'><b>Add Batch / Flock / Herd / Pond / Crop</b><form method='post' action='/create-batch'><input type='hidden' name='farm_id' value='"+str(fid)+"'><label>Name</label><input name='name' required><label>Type</label><select name='batch_type'><option>Poultry - Layers</option><option>Poultry - Broilers</option><option>Poultry - Noilers</option><option>Piggery - Pigs</option><option>Fishery - Catfish</option><option>Fishery - Tilapia</option><option>Goatry - Goats</option><option>Cattle</option><option>Sheep</option><option>Crop - Tomatoes</option><option>Crop - Cucumber</option><option>Crop - Beans</option><option>Crop - Maize</option><option>Crop - Cassava</option><option>Crop - Yam</option><option>Crop - Pepper</option><option>Crop - Plantain</option><option>Crop - Banana</option><option>Crop - Paw Paw</option><option>Crop - Other</option></select><label>Opening Stock</label><input name='opening_stock' type='number' step='any' value='0'><label>Unit</label><select name='unit'><option>Birds</option><option>Heads</option><option>Fish</option><option>Crates</option><option>Plots</option><option>Heaps</option><option>KG</option><option>Bags</option><option>Baskets</option><option>Measures</option><option>Mudus</option><option>Trees</option><option>Stands</option><option>Bunches</option><option>Tubers</option><option>Pieces</option><option>Litres</option></select><button>Add Batch</button></form></div>"
+    return STYLE+top(str(farm["name"]))+chain_html()+pending_html+"<div class='card'><h3>📩 Directives For You — Reply Here</h3>"+directives_for_my_role()+"</div>"+"<div class='card'><b>"+str(farm["name"])+"</b> <span class='muted'>- "+str(farm["farm_type"])+" | "+str(farm["location"])+"</span><br><div class='grid'><div class='stat'>Total Birds<br><b>"+str(total_birds)+"</b></div><div class='stat'>Batches<br><b>"+str(len(batches))+"</b></div><div class='stat'>Reports<br><b>"+str(len(reports))+"</b></div></div><br>"+eb+" "+back_btn("/farm","Back to Farms")+"</div>"+bf+"<div class='card'><b>Batches / Herds / Ponds / Crops</b><table><tr><th>Name</th><th>Type</th><th>Current Stock</th><th>Status</th><th>Edit</th></tr>"+br+"</table></div><div class='card'><b>Last 10 Daily Reports + Proof Status</b><table><tr><th>Date</th><th>Stock</th><th>Feeding / Input</th><th>Production</th><th>Proof Status</th><th>By / Edit / Print</th></tr>"+rr+"</table></div>"+page_end()
 @app.route("/create-batch", methods=["POST"])
 def create_batch():
     if not login_required(): return redirect("/login")
@@ -460,7 +473,7 @@ def edit_batch(bid):
             old=str(safe(b,field)); new=request.form.get(formkey,"")
             if old!=new: log_edit("batches",bid,field,old,new,b["farm_id"])
         conn.execute("UPDATE batches SET name=?, batch_type=?, current_stock=?, unit=?, status=? WHERE id=?",(request.form.get("name"),request.form.get("batch_type"),_f(request.form.get("current_stock")),request.form.get("unit"),request.form.get("status"),bid)); conn.commit(); return redirect("/farm-view/"+str(b["farm_id"]))
-    return STYLE+top("Edit Batch")+"<div class='card'><form method='post'><label>Name</label><input name='name' value=\""+str(b["name"])+"\" required><label>Type</label><input name='batch_type' value=\""+str(b["batch_type"])+"\"><label>Current Stock</label><input name='current_stock' type='number' step='any' value=\""+str(b["current_stock"])+"\"><label>Unit</label><input name='unit' value=\""+str(b["unit"])+"\"><label>Status</label><select name='status'><option>Active</option><option>Closed</option></select><button>Save Changes</button></form>"+back_btn("/farm-view/"+str(b["farm_id"]),"Back to Farm")+"</div>"+page_end()
+            return STYLE+top("Edit Batch")+"<div class='card'><form method='post'><label>Name</label><input name='name' value=\""+str(b["name"])+"\" required><label>Type</label><input name='batch_type' value=\""+str(b["batch_type"])+"\"><label>Current Stock</label><input name='current_stock' type='number' step='any' value=\""+str(b["current_stock"])+"\"><label>Unit</label><input name='unit' value=\""+str(b["unit"])+"\"><label>Status</label><select name='status'><option>Active</option><option>Closed</option></select><button>Save Changes</button></form>"+back_btn("/farm-view/"+str(b["farm_id"]),"Back to Farm")+"</div>"+page_end()
 @app.route("/daily-report/<int:fid>")
 def daily_report_form(fid):
     if not login_required(): return redirect("/login")
@@ -468,15 +481,23 @@ def daily_report_form(fid):
     conn=get_db(); farm=conn.execute("SELECT * FROM farms WHERE id=?",(fid,)).fetchone()
     if not farm: return redirect("/farm")
     batches=conn.execute("SELECT * FROM batches WHERE farm_id=?",(fid,)).fetchall(); bo=""
-    for b in batches: bo+="<option value=\""+str(b["id"])+"\">"+str(b["name"])+" - "+str(b["current_stock"])+" "+str(b["unit"])+"</option>"
+    for b in batches: bo+="<option value=\""+str(b["id"])+"\">"+str(b["name"])+" ("+str(b["batch_type"])+") - "+str(b["current_stock"])+" "+str(b["unit"])+"</option>"
+    if not bo: bo="<option value=''>No batch/herd/pond/crop yet - add one on Farm page first</option>"
+    ftypes=conn.execute("SELECT * FROM farm_types WHERE farm_id=? ORDER BY id",(fid,)).fetchall(); fto=""
+    for ft in ftypes: fto+="<option>"+str(ft["name"])+" ("+str(ft["category"])+")</option>"
+    if not fto: fto="".join(["<option>"+c+"</option>" for c in ["Poultry","Piggery","Fishery","Goatry","Cattle","Sheep","Crops","Mixed Farm"]])
+    units=conn.execute("SELECT * FROM units WHERE farm_id=? ORDER BY id",(fid,)).fetchall(); uo="<option>General / Whole Farm Type</option>"
+    for u in units: uo+="<option>"+str(u["name"])+" ("+str(safe(u,"unit_type"))+") - "+str(safe(u,"current_qty"))+" "+str(safe(u,"unit"))+"</option>"
     last=conn.execute("SELECT * FROM daily_reports WHERE farm_id=? ORDER BY date DESC, id DESC LIMIT 1",(fid,)).fetchone(); lc=last["closing_stock"] if last else (batches[0]["current_stock"] if batches else 0); ec=last["egg_close_crates"] if last else 0; ep=last["egg_close_pieces"] if last else 0
-    return STYLE+top("Daily Report - "+str(farm["name"]))+"<div class='card'><h2>DAILY FARM REPORT - "+today_str()+"</h2><p class='muted'>Reporting as: <b>"+str(session.get("username"))+" ("+str(role())+")</b> → Goes to Supervisor for proof, then to MD.</p><form method='post' action='/save-daily-report'><input type='hidden' name='farm_id' value='"+str(fid)+"'><label>Batch / Flock</label><select name='batch_id'>"+bo+"</select><h3>1. Bird Stock</h3><label>Opening Stock</label><input name='opening_stock' type='number' step='any' value='"+str(lc)+"' required><label>Mortality</label><input name='mortality' type='number' step='any' value='0' required><h3>2. Feeding</h3><label>Feed Name</label><input name='feed_name' value='New Hope feed'><label>Feed Bags Used</label><input name='feed_bags' type='number' step='any' value='0'><h3>3. Egg Production</h3><label>Opening - Crates</label><input name='egg_open_crates' type='number' step='any' value='"+str(ec)+"'><label>Opening - Pieces</label><input name='egg_open_pieces' type='number' step='any' value='"+str(ep)+"'><label>Produced - Crates</label><input name='egg_produced_crates' type='number' step='any' value='0'><label>Produced - Pieces</label><input name='egg_produced_pieces' type='number' step='any' value='0'><h3>4. Medication</h3><input name='medication'><h3>5. Activities</h3><textarea name='activities' rows='3'></textarea><label>Notes</label><textarea name='notes' rows='2'></textarea><button>Save Daily Report (Send to Supervisor)</button></form>"+back_btn("/farm-view/"+str(fid),"Back to Farm")+"</div>"+page_end()
+    return STYLE+top("Daily Report - "+str(farm["name"]))+"<div class='card'><h2>DAILY FARM REPORT - ALL FARM TYPES - "+today_str()+"</h2><p class='muted'>Reporting as: <b>"+str(session.get("username"))+" ("+str(role())+")</b> → Goes to Supervisor for proof, then to MD. Select the Farm Type/Class first, Poultry is NOT default.</p><form method='post' action='/save-daily-report'><input type='hidden' name='farm_id' value='"+str(fid)+"'><label>Farm Type / Class</label><select name='farm_type_name' required>"+fto+"</select><label>Unit / Pen / Pond / Herd / Plot</label><select name='unit_name'>"+uo+"</select><label>Batch / Flock / Herd / Pond / Crop</label><select name='batch_id'>"+bo+"</select><h3>1. Stock (Birds / Pigs / Fish / Goats / Cattle / Sheep / Crop Stands)</h3><label>Opening Stock</label><input name='opening_stock' type='number' step='any' value='"+str(lc)+"' required><label>Mortality / Loss / Removed</label><input name='mortality' type='number' step='any' value='0' required><h3>2. Feeding / Input Used</h3><label>Feed / Input Name</label><input name='feed_name' placeholder='e.g. Layers feed, Pig feed, Fish feed, Fertilizer'><label>Feed Bags / Input Qty Used</label><input name='feed_bags' type='number' step='any' value='0'><h3>3. Production (Eggs / Milk / Harvest / Other)</h3><label>Opening Production - Crates/Baskets/Bags</label><input name='egg_open_crates' type='number' step='any' value='"+str(ec)+"'><label>Opening Production - Pieces</label><input name='egg_open_pieces' type='number' step='any' value='"+str(ep)+"'><label>Produced Today - Crates/Baskets/Bags</label><input name='egg_produced_crates' type='number' step='any' value='0'><label>Produced Today - Pieces</label><input name='egg_produced_pieces' type='number' step='any' value='0'><h3>4. Medication / Treatment</h3><input name='medication'><h3>5. Activities</h3><textarea name='activities' rows='3'></textarea><label>Notes</label><textarea name='notes' rows='2'></textarea><button>Save Daily Report (Send to Supervisor)</button></form>"+back_btn("/farm-view/"+str(fid),"Back to Farm")+"</div>"+page_end()
 @app.route("/save-daily-report", methods=["POST"])
 def save_daily_report():
     if not only_manager(): return redirect("/farm")
-    conn=get_db(); fid=request.form.get("farm_id"); bid=request.form.get("batch_id"); op=_f(request.form.get("opening_stock")); mort=_f(request.form.get("mortality")); close=op-mort; eco=_f(request.form.get("egg_open_crates")); epo=_f(request.form.get("egg_open_pieces")); ecp=_f(request.form.get("egg_produced_crates")); epp=_f(request.form.get("egg_produced_pieces")); tc=(eco*30+epo)+(ecp*30+epp); cc=int(tc//30); cp=int(tc%30)
-    conn.execute("INSERT INTO daily_reports (farm_id,batch_id,date,opening_stock,mortality,closing_stock,feed_name,feed_bags,egg_open_crates,egg_open_pieces,egg_produced_crates,egg_produced_pieces,egg_close_crates,egg_close_pieces,medication,activities,notes,created_by,proof_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(fid,bid,today_str(),op,mort,close,request.form.get("feed_name"),_f(request.form.get("feed_bags")),eco,epo,ecp,epp,cc,cp,request.form.get("medication"),request.form.get("activities"),request.form.get("notes"),session.get("username"),"Pending Supervisor"))
-    conn.execute("UPDATE batches SET current_stock=? WHERE id=?",(close,bid)); conn.commit(); return redirect("/farm-view/"+str(fid))
+    conn=get_db(); fid=request.form.get("farm_id"); bid=request.form.get("batch_id") or None; op=_f(request.form.get("opening_stock")); mort=_f(request.form.get("mortality")); close=op-mort; eco=_f(request.form.get("egg_open_crates")); epo=_f(request.form.get("egg_open_pieces")); ecp=_f(request.form.get("egg_produced_crates")); epp=_f(request.form.get("egg_produced_pieces")); tc=(eco*30+epo)+(ecp*30+epp); cc=int(tc//30); cp=int(tc%30)
+    act="[Farm Type: "+str(request.form.get("farm_type_name") or "")+" | Unit: "+str(request.form.get("unit_name") or "")+"] "+str(request.form.get("activities") or "")
+    conn.execute("INSERT INTO daily_reports (farm_id,batch_id,date,opening_stock,mortality,closing_stock,feed_name,feed_bags,egg_open_crates,egg_open_pieces,egg_produced_crates,egg_produced_pieces,egg_close_crates,egg_close_pieces,medication,activities,notes,created_by,proof_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(fid,bid,today_str(),op,mort,close,request.form.get("feed_name"),_f(request.form.get("feed_bags")),eco,epo,ecp,epp,cc,cp,request.form.get("medication"),act,request.form.get("notes"),session.get("username"),"Pending Supervisor"))
+    if bid: conn.execute("UPDATE batches SET current_stock=? WHERE id=?",(close,bid))
+    conn.commit(); return redirect("/farm-view/"+str(fid))
 @app.route("/edit-report/<int:rid>", methods=["GET","POST"])
 def edit_report(rid):
     if not login_required(): return redirect("/login")
@@ -489,13 +510,13 @@ def edit_report(rid):
             if old!=new: log_edit("daily_reports",rid,field,old,new,r["farm_id"])
         op=_f(request.form.get("opening_stock")); mort=_f(request.form.get("mortality")); close=op-mort
         conn.execute("UPDATE daily_reports SET opening_stock=?, mortality=?, closing_stock=?, feed_bags=?, medication=?, activities=?, notes=? WHERE id=?",(op,mort,close,_f(request.form.get("feed_bags")),request.form.get("medication"),request.form.get("activities"),request.form.get("notes"),rid)); conn.commit(); return redirect("/farm-view/"+str(r["farm_id"]))
-    return STYLE+top("Edit Daily Report")+"<div class='card'><p class='muted'>Original by: <b>"+byline(r)+"</b> on "+str(r["date"])+"</p><form method='post'><label>Opening Stock</label><input name='opening_stock' type='number' step='any' value='"+str(r["opening_stock"])+"'><label>Mortality</label><input name='mortality' type='number' step='any' value='"+str(r["mortality"])+"'><label>Feed Bags</label><input name='feed_bags' type='number' step='any' value='"+str(r["feed_bags"])+"'><label>Medication</label><input name='medication' value='"+str(safe(r,"medication"))+"'><label>Activities</label><textarea name='activities'>"+str(safe(r,"activities"))+"</textarea><label>Notes</label><textarea name='notes'>"+str(safe(r,"notes"))+"</textarea><button>Save Changes (Edit Logged)</button></form>"+back_btn("/farm-view/"+str(r["farm_id"]))+"</div>"+page_end()
+    return STYLE+top("Edit Daily Report")+"<div class='card'><p class='muted'>Original by: <b>"+byline(r)+"</b> on "+str(r["date"])+"</p><form method='post'><label>Opening Stock</label><input name='opening_stock' type='number' step='any' value='"+str(r["opening_stock"])+"'><label>Mortality / Loss</label><input name='mortality' type='number' step='any' value='"+str(r["mortality"])+"'><label>Feed / Input Qty</label><input name='feed_bags' type='number' step='any' value='"+str(r["feed_bags"])+"'><label>Medication / Treatment</label><input name='medication' value='"+str(safe(r,"medication"))+"'><label>Activities</label><textarea name='activities'>"+str(safe(r,"activities"))+"</textarea><label>Notes</label><textarea name='notes'>"+str(safe(r,"notes"))+"</textarea><button>Save Changes (Edit Logged)</button></form>"+back_btn("/farm-view/"+str(r["farm_id"]))+"</div>"+page_end()
 @app.route("/print-report-id/<int:rid>")
 def print_report_id(rid):
     if not login_required(): return redirect("/login")
     conn=get_db(); r=conn.execute("SELECT * FROM daily_reports WHERE id=?",(rid,)).fetchone()
     if not r: return redirect("/farm")
-    return STYLE+top("Daily Report")+"<div class='card'><h2>DAILY REPORT - "+str(r["date"])+"</h2><p>By: <b>"+byline(r)+"</b> | Proof: <b>"+str(safe(r,"proof_status"))+"</b></p><p>Supervisor Note: "+str(safe(r,"supervisor_note"))+"<br>MD Note: "+str(safe(r,"md_note"))+"</p><p>Opening: "+str(r["opening_stock"])+" | Mortality: "+str(r["mortality"])+" | Closing: <b>"+str(r["closing_stock"])+"</b></p><p>Feed: "+str(r["feed_bags"])+" bags "+str(safe(r,"feed_name"))+"</p><p>Eggs Produced: "+str(r["egg_produced_crates"])+" crates + "+str(r["egg_produced_pieces"])+" pieces</p><p>Medication: "+str(safe(r,"medication"))+"</p><p>Activities: "+str(safe(r,"activities"))+"</p><p>Notes: "+str(safe(r,"notes"))+"</p><div class='no-print'><button onclick='window.print()'>🖨️ Print / Save as PDF</button> "+back_btn("/farm-view/"+str(r["farm_id"]))+"</div></div>"+page_end()
+    return STYLE+top("Daily Report")+"<div class='card'><h2>DAILY REPORT - "+str(r["date"])+"</h2><p>By: <b>"+byline(r)+"</b> | Proof: <b>"+str(safe(r,"proof_status"))+"</b></p><p>Supervisor Note: "+str(safe(r,"supervisor_note"))+"<br>MD Note: "+str(safe(r,"md_note"))+"</p><p>Opening: "+str(r["opening_stock"])+" | Mortality/Loss: "+str(r["mortality"])+" | Closing: <b>"+str(r["closing_stock"])+"</b></p><p>Feed/Input: "+str(r["feed_bags"])+" "+str(safe(r,"feed_name"))+"</p><p>Production: "+str(r["egg_produced_crates"])+" crates/baskets/bags + "+str(r["egg_produced_pieces"])+" pieces</p><p>Medication/Treatment: "+str(safe(r,"medication"))+"</p><p>Activities: "+str(safe(r,"activities"))+"</p><p>Notes: "+str(safe(r,"notes"))+"</p><div class='no-print'><button onclick='window.print()'>🖨️ Print / Save as PDF</button> "+back_btn("/farm-view/"+str(r["farm_id"]))+"</div></div>"+page_end()
 def period_range(ptype, dstr):
     try:
         parts=(dstr or today_str()).split("-"); y=int(parts[0]); m=int(parts[1]); d=int(parts[2])
@@ -525,18 +546,19 @@ def reports_page(fid):
     if not farm: return redirect("/farm")
     ptype=request.args.get("period","weekly"); dstr=request.args.get("date",today_str()); start_s,end_s=period_range(ptype,dstr)
     rows=conn.execute("SELECT * FROM daily_reports WHERE farm_id=? AND date>=? AND date<=? ORDER BY date ASC",(fid,start_s,end_s)).fetchall()
-    if request.method=="POST" and request.form.get("save_report"):
+    if request.method=="POST" and request.form.get("save_report") and only_manager():
         tot_m=sum(_f(safe(r,"mortality")) for r in rows); tot_f=sum(_f(safe(r,"feed_bags")) for r in rows); tot_e=sum(_f(safe(r,"egg_produced_crates"))*30+_f(safe(r,"egg_produced_pieces")) for r in rows)
-        content=f"Period: {ptype} {start_s} to {end_s} | Reports: {len(rows)} | Mortality: {tot_m} | Feed Bags: {tot_f} | Eggs (pieces): {tot_e}"
+        content=f"Period: {ptype} {start_s} to {end_s} | Reports: {len(rows)} | Mortality/Loss: {tot_m} | Feed/Input Qty: {tot_f} | Production (pieces): {tot_e}"
         conn.execute("INSERT INTO period_reports (farm_id,period_type,title,content,status,created_by,date,start_date,end_date) VALUES (?,?,?,?,?,?,?,?,?)",(fid,ptype,f"{ptype.title()} Report {start_s} to {end_s}",content,"Pending Supervisor",session.get("username"),today_str(),start_s,end_s)); conn.commit(); return redirect(f"/reports/{fid}?period={ptype}&date={dstr}&saved=1")
     tot_m=sum(_f(safe(r,"mortality")) for r in rows); tot_f=sum(_f(safe(r,"feed_bags")) for r in rows); tot_c=sum(_f(safe(r,"egg_produced_crates")) for r in rows); tot_p=sum(_f(safe(r,"egg_produced_pieces")) for r in rows); saved=conn.execute("SELECT * FROM period_reports WHERE farm_id=? ORDER BY id DESC LIMIT 5",(fid,)).fetchall()
     tr=""
-    for r in rows: tr+=f"<tr><td>{r['date']}</td><td>{r['opening_stock']} - {r['mortality']} = <b>{r['closing_stock']}</b></td><td>{r['feed_bags']} bags</td><td>{r['egg_produced_crates']} crates + {r['egg_produced_pieces']} pcs</td><td>{byline(r)}<br><span class='muted'>{safe(r,'proof_status')}</span></td></tr>"
+    for r in rows: tr+=f"<tr><td>{r['date']}</td><td>{r['opening_stock']} - {r['mortality']} = <b>{r['closing_stock']}</b></td><td>{r['feed_bags']}</td><td>{r['egg_produced_crates']} + {r['egg_produced_pieces']} pcs</td><td>{byline(r)}<br><span class='muted'>{safe(r,'proof_status')}</span></td></tr>"
     if not tr: tr="<tr><td colspan='5'>No reports in this period.</td></tr>"
     sv=""
     for s in saved: sv+=f"<p>{s['title']} - Status: <b>{safe(s,'status')}</b> - By {safe(s,'created_by')} - <a href='/print-period/{s['id']}' target='_blank'><button>View / Print</button></a></p>"
     sel="".join([f"<option value='{p}' {'selected' if p==ptype else ''}>{p.title()}</option>" for p in ["daily","weekly","monthly","quarterly","yearly"]])
-    return STYLE+top("Reports - "+str(farm["name"]))+chain_html()+"<div class='card'><h2>📅 Reports by Period</h2><div class='no-print'><form method='get'><label>Period Type</label><select name='period'>"+sel+"</select><label>Pick Any Date in Period (Calendar 📅)</label><input type='date' name='date' value='"+dstr+"' required><button>View Report</button></form></div><p><b>"+ptype.title()+" Report:</b> "+str(start_s)+" to "+str(end_s)+" | Reports: "+str(len(rows))+"</p><div class='grid'><div class='stat'>Total Mortality<br><b>"+str(tot_m)+"</b></div><div class='stat'>Feed Bags<br><b>"+str(tot_f)+"</b></div><div class='stat'>Eggs Produced<br><b>"+str(tot_c)+" crates + "+str(tot_p)+" pcs</b></div></div><table><tr><th>Date</th><th>Stock</th><th>Feed</th><th>Eggs</th><th>By / Proof</th></tr>"+tr+"</table><div class='no-print'><br><form method='post'><input type='hidden' name='save_report' value='1'><button>💾 Save This Period Report (Send to Supervisor)</button></form> <button onclick='window.print()'>🖨️ Print / Save as PDF</button> "+back_btn("/farm-view/"+str(fid))+"</div></div><div class='card'><h3>Saved Period Reports</h3>"+(sv or "<p class='muted'>No saved period reports yet.</p>")+"</div>"+page_end()
+    save_form="<form method='post'><input type='hidden' name='save_report' value='1'><button>💾 Save This Period Report (Send to Supervisor)</button></form>" if only_manager() else "<p class='muted'>View only. Only Manager saves period reports.</p>"
+    return STYLE+top("Reports - "+str(farm["name"]))+chain_html()+"<div class='card'><h2>📅 Reports by Period</h2><div class='no-print'><form method='get'><label>Period Type</label><select name='period'>"+sel+"</select><label>Pick Any Date in Period (Calendar 📅)</label><input type='date' name='date' value='"+dstr+"' required><button>View Report</button></form></div><p><b>"+ptype.title()+" Report:</b> "+str(start_s)+" to "+str(end_s)+" | Reports: "+str(len(rows))+"</p><div class='grid'><div class='stat'>Total Mortality/Loss<br><b>"+str(tot_m)+"</b></div><div class='stat'>Feed/Input Qty<br><b>"+str(tot_f)+"</b></div><div class='stat'>Production<br><b>"+str(tot_c)+" + "+str(tot_p)+" pcs</b></div></div><table><tr><th>Date</th><th>Stock</th><th>Feed/Input</th><th>Production</th><th>By / Proof</th></tr>"+tr+"</table><div class='no-print'><br>"+save_form+" <button onclick='window.print()'>🖨️ Print / Save as PDF</button> "+back_btn("/farm-view/"+str(fid))+"</div></div><div class='card'><h3>Saved Period Reports</h3>"+(sv or "<p class='muted'>No saved period reports yet.</p>")+"</div>"+page_end()
 @app.route("/print-period/<int:pid>")
 def print_period(pid):
     if not login_required(): return redirect("/login")
@@ -564,23 +586,36 @@ def stores(fid):
     summ="".join(["<tr><td>"+v["name"]+"</td><td>"+str(v["in"])+" "+v["unit"]+"</td><td>"+str(v["out"])+" "+v["unit"]+"</td><td><b>"+str(v["in"]-v["out"])+" "+v["unit"]+"</b></td></tr>" for v in items.values()])
     rows=list(reversed(allrows[-30:]))
     tr="".join(["<tr><td>"+str(r["date"])+"</td><td>"+str(r["item"])+"</td><td>"+str(r["move_type"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>"+str(safe(r,"note"))+"</td><td>"+str(safe(r,"created_by"))+"</td></tr>" for r in rows])
-    btns="<a href='/purchases/"+str(fid)+"'><button>Purchases In</button></a> <a href='/harvests/"+str(fid)+"'><button>🌾 Harvest In</button></a> <a href='/stock/"+str(fid)+"'><button>Daily Use Out</button></a> <a href='/sales/"+str(fid)+"'><button>Sales Out</button></a>"
+    btns="<a href='/purchases/"+str(fid)+"'><button>Purchases In</button></a> <a href='/harvests/"+str(fid)+"'><button>🌾 Harvest In</button></a> <a href='/stock/"+str(fid)+"'><button>Daily Use Out</button></a> <a href='/sales/"+str(fid)+"'><button>Sales Out</button></a>" if only_manager() else "<p class='muted'>View only. Only Manager inputs stock movements.</p>"
     return STYLE+top("Stores")+"<div class='card'><h2>🏪 Stores — What Is Physically In Store</h2><p class='muted'>View only. No manual entry here, to prevent double-counting. Purchases and Harvests bring stock in; Daily Use and Sales take stock out.</p>"+btns+"<h3>Store Balance At A Glance</h3><table><tr><th>Item</th><th>Total In</th><th>Total Out</th><th>In Store Now</th></tr>"+(summ or "<tr><td colspan='4'>Nothing in store yet.</td></tr>")+"</table><h3>Recent Store Movements</h3><table><tr><th>Date</th><th>Item</th><th>Movement</th><th>Qty</th><th>Note</th><th>By</th></tr>"+(tr or "<tr><td colspan='6'>No movements yet.</td></tr>")+"</table><br>"+back_btn("/farm-view/"+str(fid))+"</div>"+page_end()
 @app.route("/requests/<int:fid>", methods=["GET","POST"])
 def reqs(fid):
     if not login_required(): return redirect("/login")
     conn=get_db()
     if request.method=="POST":
-        if only_md(): return STYLE+top("Requests")+"<div class='card'><b>MD/CEO does not create requests.</b><p>Requests flow: Manager → Supervisor → MD. You only give Final Approval on your dashboard.</p></div>"+back_btn("/md")
+        if not only_manager(): return STYLE+top("Requests")+"<div class='card'><b>Only Manager creates requests.</b><p>MD/CEO and Supervisor view, scrutinise and approve/reject only.</p></div>"+back_btn("/dashboard")
         conn.execute("INSERT INTO requests (farm_id,req_type,title,amount,details,notes,status,created_by,created_role,date) VALUES (?,?,?,?,?,?,?,?,?,?)",(fid,request.form.get("req_type"),request.form.get("title"),_f(request.form.get("amount")),request.form.get("details"),"", "Pending Supervisor",session.get("username"),role(),today_str())); conn.commit(); return redirect("/requests/"+str(fid))
-    rows=conn.execute("SELECT * FROM requests WHERE farm_id=? ORDER BY id DESC",(fid,)).fetchall(); tr=""
-    for r in rows: tr+=f"<tr><td>{r['date']}</td><td>{r['req_type']} - {r['title']}</td><td>{r['amount']}</td><td><b>{r['status']}</b></td><td>By {safe(r,'created_by')}<br><span class='muted'>Sup: {safe(r,'supervisor_note')} | MD: {safe(r,'md_note')}</span></td></tr>"
-    form_html=""
-    if not only_md():
-        form_html="<form method='post'><label>Type</label><select name='req_type'><option>Stock</option><option>Feed</option><option>Drugs</option><option>Equipment</option><option>Vaccines</option><option>Labour</option><option>Cash</option><option>Other</option></select><label>Title</label><input name='title' required><label>Amount (₦)</label><input name='amount' type='number' step='any'><label>Details</label><textarea name='details'></textarea><button>Submit Request (To Supervisor)</button></form>"   
+    rows=conn.execute("SELECT * FROM requests WHERE farm_id=? ORDER BY id DESC",(fid,)).fetchall(); tr=""; pending_html=""
+    for r in rows:
+        st=str(r["status"] or ""); unsettled=st.startswith("Pending") or st.startswith("Rejected") or st.startswith("Returned")
+        style=" style='background:#fef2f2;border:2px solid #dc2626'" if unsettled else ""
+        badge="🚨 PENDING - NOT SETTLED<br>" if unsettled else "✅ SETTLED<br>"
+        tr+=f"<tr{style}><td>{r['date']}</td><td>{r['req_type']} - {r['title']}</td><td>{r['amount']}</td><td>{badge}<b>{st}</b></td><td>By {safe(r,'created_by')}<br><span class='muted'>Sup: {safe(r,'supervisor_note')} | MD: {safe(r,'md_note')}</span></td></tr>"
+        if unsettled and only_manager() and (st.startswith("Pending Manager") or st.startswith("Rejected by Supervisor")):
+            pending_html+="<div class='card' style='border:3px solid #dc2626;background:#fef2f2'><h3>🚨 PENDING ACTION REQUIRED — REJECTED REQUEST, NOT RETIRED</h3><p><b>"+str(r["title"])+"</b> — "+st+"<br>Supervisor Note: "+str(safe(r,"supervisor_note"))+"<br>MD Note: "+str(safe(r,"md_note"))+"</p><form method='post' action='/resubmit-request/"+str(r["id"])+"'><label>Corrected Title</label><input name='title' value=\""+str(r["title"] or "")+"\" required><label>Corrected Amount (₦)</label><input name='amount' type='number' step='any' value=\""+str(r["amount"] or 0)+"\"><label>Corrected Details</label><textarea name='details'>"+str(safe(r,"details"))+"</textarea><button class='red'>🚨 Fix & Resubmit to Supervisor</button></form></div>"
+        elif unsettled:
+            pending_html+="<div class='card' style='border:3px solid #dc2626;background:#fef2f2'><h3>🚨 PENDING — NOT SETTLED, NOT RETIRED</h3><p><b>"+str(r["title"])+"</b> — "+st+"</p></div>"
+    if only_manager():
+        form_html="<form method='post'><label>Type</label><select name='req_type'><option>Stock</option><option>Feed</option><option>Drugs</option><option>Equipment</option><option>Vaccines</option><option>Labour</option><option>Cash</option><option>Other</option></select><label>Title</label><input name='title' required><label>Amount (₦)</label><input name='amount' type='number' step='any'><label>Details</label><textarea name='details'></textarea><button>Submit Request (To Supervisor)</button></form>"
     else:
-        form_html="<div class='card'><b>MD/CEO does not create requests.</b><p>Go to your MD Dashboard to Final Approve requests Supervisor sent you.</p><a href='/md'><button class='purple'>Go to MD Dashboard</button></a></div>"
-    return STYLE+top("Requests & Reports")+chain_html()+"<div class='card'><h2>Requests — Chain: Manager → Supervisor → MD</h2>"+form_html+"<table><tr><th>Date</th><th>Request</th><th>Amount</th><th>Status</th><th>By / Notes</th></tr>"+(tr or "<tr><td colspan='5'>No requests.</td></tr>")+"</table><br>"+back_btn("/farm-view/"+str(fid))+"</div>"+page_end()
+        form_html="<div class='card'><b>View only.</b><p>Only Manager creates requests. Act on pending requests from your dashboard.</p><a href='/dashboard'><button class='purple'>Go to My Dashboard</button></a></div>"
+    return STYLE+top("Requests & Reports")+chain_html()+pending_html+"<div class='card'><h2>Requests — Chain: Manager → Supervisor → MD</h2><p class='muted'>Rejected requests stay PENDING and highlighted until finally Approved by MD, only then settled/retired.</p>"+form_html+"<table><tr><th>Date</th><th>Request</th><th>Amount</th><th>Status</th><th>By / Notes</th></tr>"+(tr or "<tr><td colspan='5'>No requests.</td></tr>")+"</table><br>"+back_btn("/farm-view/"+str(fid))+"</div>"+page_end()
+@app.route("/resubmit-request/<int:rid>", methods=["POST"])
+def resubmit_request(rid):
+    if not only_manager(): return redirect("/dashboard")
+    conn=get_db(); q=conn.execute("SELECT * FROM requests WHERE id=?",(rid,)).fetchone()
+    if not q: return redirect("/farm")
+    conn.execute("UPDATE requests SET title=?, amount=?, details=?, status=?, date=? WHERE id=?",(request.form.get("title"),_f(request.form.get("amount")),request.form.get("details"),"Pending Supervisor",today_str(),rid)); conn.commit(); return redirect("/requests/"+str(q["farm_id"]))
 # ============ V2: FARM TYPES, UNITS, PURCHASES, STOCK, SALES, EXPENSES, FINANCE ============
 FARM_TYPE_CATEGORIES = ["Poultry","Piggery","Fishery","Goatry","Cattle","Sheep","Crops","Mixed Farm"]
 UNIT_SUGGESTIONS = ["Layers Batch","Broilers Batch","Noilers Batch","Pen","Farrowing Pen","Catfish Pond","Tilapia Pond","Goat Herd","Cattle Herd","Sheep Flock","Tomatoes","Cucumber","Paw Paw","Plantain","Banana","Palm Trees","Rice","Soyabean","Maize","Cassava","Yam","Pepper","Okra","Other Crop"]
@@ -606,8 +641,12 @@ def farm_types_list(fid):
     conn=get_db(); farm=conn.execute("SELECT * FROM farms WHERE id=?",(fid,)).fetchone()
     if not farm: return redirect("/farm")
     types=conn.execute("SELECT * FROM farm_types WHERE farm_id=? ORDER BY id DESC",(fid,)).fetchall()
-    h="<div class='card'><h2>Tconnectprops - Farm Types</h2><p class='muted'>Main Farm: <b>"+str(farm["name"])+"</b> | Add a Farm Type under it.</p>"
-    h+="<form method='post' action='/create-farm-type'><input type='hidden' name='farm_id' value='"+str(fid)+"'><label>Farm Type Name (e.g. Poultry, Piggery, Fishery, Crops - Tomatoes)</label><input name='name' placeholder='e.g. Poultry, Piggery, Fishery, Crops - Tomatoes' required><label>Category</label><select name='category'>"+"".join(["<option>"+c+"</option>" for c in FARM_TYPE_CATEGORIES])+"</select><label>Description</label><input name='description'><button>Add Farm Type</button></form></div>"
+    h="<div class='card'><h2>Tconnectprops - Farm Types</h2><p class='muted'>Main Farm: <b>"+str(farm["name"])+"</b></p>"
+    if only_manager():
+        h+="<form method='post' action='/create-farm-type'><input type='hidden' name='farm_id' value='"+str(fid)+"'><label>Farm Type Name (e.g. Poultry, Piggery, Fishery, Crops - Tomatoes)</label><input name='name' placeholder='e.g. Poultry, Piggery, Fishery, Crops - Tomatoes' required><label>Category</label><select name='category'>"+"".join(["<option>"+c+"</option>" for c in FARM_TYPE_CATEGORIES])+"</select><label>Description</label><input name='description'><button>Add Farm Type</button></form>"
+    else:
+        h+="<p class='muted'>View only. Only Manager adds Farm Types.</p>"
+    h+="</div>"
     h+="<div class='card'><h3>All Farm Types</h3>"
     for t in types:
         ft=finance_totals(fid, t["id"])
@@ -618,7 +657,7 @@ def farm_types_list(fid):
 @app.route("/create-farm-type", methods=["POST"])
 def create_farm_type():
     if not login_required(): return redirect("/login")
-    if role() not in ("MD/CEO","Manager"): return redirect("/farm")
+    if not only_manager(): return redirect("/farm")
     conn=get_db(); fid=request.form.get("farm_id")
     conn.execute("INSERT INTO farm_types (farm_id,name,category,description) VALUES (?,?,?,?)",(fid,request.form.get("name"),request.form.get("category"),request.form.get("description","")))
     conn.commit(); return redirect("/farm-types/"+str(fid))
@@ -629,19 +668,21 @@ def farm_type_view(ftid):
     if not ft: return redirect("/farm")
     fid=ft["farm_id"]; units=conn.execute("SELECT * FROM units WHERE farm_type_id=? ORDER BY id DESC",(ftid,)).fetchall()
     ftot=finance_totals(fid, ftid)
-    h="<div class='card'><h2>"+str(ft["name"])+" - "+str(ft["category"])+"</h2><p class='muted'>"+str(safe(ft,"description"))+"</p><div class='grid'><div class='stat'>Sales<br><b>N"+str(round(ftot['sales']))+"</b></div><div class='stat'>Purchases<br><b>N"+str(round(ftot['purchases']))+"</b></div><div class='stat'>Profit<br><b>N"+str(round(ftot['profit']))+"</b></div></div><br><a href='/purchases/"+str(fid)+"?farm_type_id="+str(ftid)+"'><button>Purchases</button></a> <a href='/stock/"+str(fid)+"?farm_type_id="+str(ftid)+"'><button>Stock</button></a> <a href='/sales/"+str(fid)+"?farm_type_id="+str(ftid)+"'><button>Sales</button></a> <a href='/expenses/"+str(fid)+"?farm_type_id="+str(ftid)+"'><button>Expenses</button></a> <a href='/finance/"+str(fid)+"?farm_type_id="+str(ftid)+"'><button class='purple'>Finance At A Glance</button></a></div>"
-    h+="<div class='card'><h3>Add Unit / Batch / Pond / Plot - Inside This Farm Type</h3><p class='muted'>Examples: Poultry - Layers Batch 1, Broilers Batch 1 | Piggery - Pen 1 | Fishery - Catfish Pond 1 | Crops - Tomatoes Plot A, Plantain Plot, Palm Trees Plot, Paw Paw Plot, Rice Field</p><form method='post' action='/create-unit'><input type='hidden' name='farm_id' value='"+str(fid)+"'><input type='hidden' name='farm_type_id' value='"+str(ftid)+"'><label>Unit Name</label><input name='name' placeholder='e.g. Layers Batch 1, Broilers Batch 1, Pen 1, Catfish Pond 1, Tomatoes Plot A' required><label>Unit Type</label><select name='unit_type'>"+"".join(["<option>"+u+"</option>" for u in UNIT_SUGGESTIONS])+"</select><label>Opening Quantity</label><input name='opening_qty' type='number' step='any' value='0'><label>Unit</label><select name='unit'><option>Birds</option><option>Pigs</option><option>Goats</option><option>Fish</option><option>Heads</option><option>Plots</option><option>Heaps</option><option>KG</option><option>Crates</option><option>Bags</option><option>Baskets</option><option>Measures</option><option>Mudus</option><option>Trees</option><option>Stands</option><option>Bunches</option><option>Tubers</option><option>Pieces</option><option>Litres</option></select><label>Notes</label><input name='notes'><button>Add Unit</button></form></div>"   
+    input_btns="<br><a href='/purchases/"+str(fid)+"?farm_type_id="+str(ftid)+"'><button>Purchases</button></a> <a href='/stock/"+str(fid)+"?farm_type_id="+str(ftid)+"'><button>Stock</button></a> <a href='/sales/"+str(fid)+"?farm_type_id="+str(ftid)+"'><button>Sales</button></a> <a href='/expenses/"+str(fid)+"?farm_type_id="+str(ftid)+"'><button>Expenses</button></a> <a href='/finance/"+str(fid)+"?farm_type_id="+str(ftid)+"'><button class='purple'>Finance At A Glance</button></a>" if only_manager() else "<br><p class='muted'>View only. Only Manager inputs Purchases, Stock, Sales and Expenses.</p><a href='/finance/"+str(fid)+"?farm_type_id="+str(ftid)+"'><button class='purple'>Finance At A Glance</button></a>"
+    h="<div class='card'><h2>"+str(ft["name"])+" - "+str(ft["category"])+"</h2><p class='muted'>"+str(safe(ft,"description"))+"</p><div class='grid'><div class='stat'>Sales<br><b>N"+str(round(ftot['sales']))+"</b></div><div class='stat'>Purchases<br><b>N"+str(round(ftot['purchases']))+"</b></div><div class='stat'>Profit<br><b>N"+str(round(ftot['profit']))+"</b></div></div>"+input_btns+"</div>"
+    if only_manager():
+        h+="<div class='card'><h3>Add Unit / Batch / Pond / Plot - Inside This Farm Type</h3><p class='muted'>Examples: Poultry - Layers Batch 1, Broilers Batch 1 | Piggery - Pen 1 | Fishery - Catfish Pond 1 | Crops - Tomatoes Plot A, Plantain Plot, Palm Trees Plot, Paw Paw Plot, Rice Field</p><form method='post' action='/create-unit'><input type='hidden' name='farm_id' value='"+str(fid)+"'><input type='hidden' name='farm_type_id' value='"+str(ftid)+"'><label>Unit Name</label><input name='name' placeholder='e.g. Layers Batch 1, Broilers Batch 1, Pen 1, Catfish Pond 1, Tomatoes Plot A' required><label>Unit Type</label><select name='unit_type'>"+"".join(["<option>"+u+"</option>" for u in UNIT_SUGGESTIONS])+"</select><label>Opening Quantity</label><input name='opening_qty' type='number' step='any' value='0'><label>Unit</label><select name='unit'><option>Birds</option><option>Pigs</option><option>Goats</option><option>Fish</option><option>Heads</option><option>Plots</option><option>Heaps</option><option>KG</option><option>Crates</option><option>Bags</option><option>Baskets</option><option>Measures</option><option>Mudus</option><option>Trees</option><option>Stands</option><option>Bunches</option><option>Tubers</option><option>Pieces</option><option>Litres</option></select><label>Notes</label><input name='notes'><button>Add Unit</button></form></div>"
     h+="<div class='card'><h3>Units in "+str(ft["name"])+"</h3>"
     for u in units:
         ut=finance_totals(fid, ftid, u["id"])
-        h+="<div><b>"+str(u["current_qty"])+" "+str(u["unit"])+"</b><br><span>Sales "+str(round(ut['sales']))+" | Profit "+str(round(ut['profit']))+"</span><br><a href='/unit-view/"+str(u["id"])+"'><button>Open Unit</button></a></div>"    
+        h+="<div style='border:1px solid #e2e8f0;padding:12px;border-radius:10px;margin:8px 0'><b>"+str(u["name"])+"</b> - "+str(safe(u,"unit_type"))+"<br><b>"+str(u["current_qty"])+" "+str(u["unit"])+"</b><br><span class='muted'>Sales N"+str(round(ut['sales']))+" | Purchases N"+str(round(ut['purchases']))+" | Expenses N"+str(round(ut['expenses']))+" | Profit N"+str(round(ut['profit']))+"</span><br><a href='/unit-view/"+str(u["id"])+"'><button>Open Unit</button></a></div>"
     if not units: h+="<p class='muted'>No unit yet. Add a Batch / Pen / Pond / Plot.</p>"
     h+="</div>"
     return STYLE+top(str(ft["name"]))+h+back_btn("/farm-types/"+str(fid))+page_end()
 @app.route("/create-unit", methods=["POST"])
 def create_unit():
     if not login_required(): return redirect("/login")
-    if not only_manager() and role()!="MD/CEO": return redirect("/farm")
+    if not only_manager(): return redirect("/farm")
     conn=get_db(); fid=request.form.get("farm_id"); ftid=request.form.get("farm_type_id"); op=_f(request.form.get("opening_qty"))
     conn.execute("INSERT INTO units (farm_id,farm_type_id,name,unit_type,opening_qty,current_qty,unit,start_date,notes) VALUES (?,?,?,?,?,?,?,?,?)",(fid,ftid,request.form.get("name"),request.form.get("unit_type"),op,op,request.form.get("unit"),today_str(),request.form.get("notes","")))
     conn.commit(); return redirect("/farm-type-view/"+str(ftid))
@@ -652,7 +693,8 @@ def unit_view(uid):
     if not u: return redirect("/farm")
     ft=conn.execute("SELECT * FROM farm_types WHERE id=?",(u["farm_type_id"],)).fetchone()
     fid=u["farm_id"]; ftid=u["farm_type_id"]; tot=finance_totals(fid, ftid, uid)
-    h="<div class='card'><h2>"+str(u["name"])+" - "+str(u["unit_type"])+"</h2><p class='muted'>Farm Type: "+str(ft["name"] if ft else "")+" | Current Stock: <b>"+str(u["current_qty"])+" "+str(u["unit"])+"</b></p><div class='grid'><div class='stat'>Sales<br><b>N"+str(round(tot['sales']))+"</b></div><div class='stat'>Purchases<br><b>N"+str(round(tot['purchases']))+"</b></div><div class='stat'>Profit<br><b>N"+str(round(tot['profit']))+"</b></div></div><br><a href='/purchases/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button>Purchases</button></a> <a href='/stock/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button>Stock / Daily Use</button></a> <a href='/sales/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button>Sales</button></a> <a href='/expenses/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button>Expenses</button></a> <a href='/finance/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button class='purple'>Finance</button></a></div>"
+    input_btns="<br><a href='/purchases/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button>Purchases</button></a> <a href='/stock/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button>Stock / Daily Use</button></a> <a href='/sales/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button>Sales</button></a> <a href='/expenses/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button>Expenses</button></a> <a href='/finance/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button class='purple'>Finance</button></a>" if only_manager() else "<br><p class='muted'>View only. Only Manager inputs Purchases, Stock, Sales and Expenses.</p><a href='/finance/"+str(fid)+"?farm_type_id="+str(ftid)+"&unit_id="+str(uid)+"'><button class='purple'>Finance</button></a>"
+    h="<div class='card'><h2>"+str(u["name"])+" - "+str(u["unit_type"])+"</h2><p class='muted'>Farm Type: "+str(ft["name"] if ft else "")+" | Current Stock: <b>"+str(u["current_qty"])+" "+str(u["unit"])+"</b></p><div class='grid'><div class='stat'>Sales<br><b>N"+str(round(tot['sales']))+"</b></div><div class='stat'>Purchases<br><b>N"+str(round(tot['purchases']))+"</b></div><div class='stat'>Profit<br><b>N"+str(round(tot['profit']))+"</b></div></div>"+input_btns+"</div>"
     return STYLE+top(str(u["name"]))+h+back_btn("/farm-type-view/"+str(ftid))+page_end()
 @app.route("/general-stock")
 def general_stock():
@@ -681,19 +723,20 @@ def harvests_page(fid):
     if not login_required(): return redirect("/login")
     conn=get_db()
     if request.method=="POST":
+        if not only_manager(): return redirect("/farm-view/"+str(fid))
         uid=request.form.get("unit_id") or None
         ftid=None
         if uid:
             u=conn.execute("SELECT * FROM units WHERE id=?",(uid,)).fetchone()
             ftid=u["farm_type_id"] if u else None
-        conn.execute("INSERT INTO harvests (farm_id,farm_type_id,unit_id,date,product,qty,unit,note,created_by) VALUES (?,?,?,?,?,?,?,?,?)",(fid,ftid,uid,today_str(),request.form.get("product"),_f(request.form.get("qty")),request.form.get("unit"),request.form.get("note"),session.get("username"))); conn.execute("INSERT INTO stock_moves (farm_id,farm_type_id,unit_id,date,item,move_type,qty,unit,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(fid,ftid,uid,today_str(),request.form.get("product"),"Harvest In",_f(request.form.get("qty")),request.form.get("unit"),"Harvest - "+str(request.form.get("note") or ""),session.get("username"))); conn.commit(); return redirect("/harvests/"+str(fid))   
+        conn.execute("INSERT INTO harvests (farm_id,farm_type_id,unit_id,date,product,qty,unit,note,created_by) VALUES (?,?,?,?,?,?,?,?,?)",(fid,ftid,uid,today_str(),request.form.get("product"),_f(request.form.get("qty")),request.form.get("unit"),request.form.get("note"),session.get("username"))); conn.execute("INSERT INTO stock_moves (farm_id,farm_type_id,unit_id,date,item,move_type,qty,unit,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(fid,ftid,uid,today_str(),request.form.get("product"),"Harvest In",_f(request.form.get("qty")),request.form.get("unit"),"Harvest - "+str(request.form.get("note") or ""),session.get("username"))); conn.commit(); return redirect("/harvests/"+str(fid))
     units=conn.execute("SELECT * FROM units WHERE farm_id=? ORDER BY id DESC",(fid,)).fetchall()
     uo="".join(["<option value='"+str(u["id"])+"'>"+str(u["name"])+" ("+str(u["current_qty"])+" "+str(u["unit"])+")</option>" for u in units])
     rows=conn.execute("SELECT * FROM harvests WHERE farm_id=? ORDER BY id DESC",(fid,)).fetchall()
     tr="".join(["<tr><td>"+str(r["date"])+"</td><td>"+str(r["product"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>"+str(safe(r,"note"))+"</td><td>"+str(safe(r,"created_by"))+"</td></tr>" for r in rows])
     totals=conn.execute("SELECT product,unit,SUM(qty) AS total FROM harvests WHERE farm_id=? GROUP BY product,unit",(fid,)).fetchall()
     tt="".join(["<div class='stat'>"+str(t["product"])+"<br><b>"+str(t["total"])+" "+str(t["unit"])+"</b></div>" for t in totals])
-    form="<form method='post'><label>Production Unit (e.g. Layers Batch 1, Pawpaw Plot A)</label><select name='unit_id'>"+uo+"</select><label>Harvest Product</label><select name='product'><option>Eggs</option><option>Paw Paw</option><option>Palm Bunches</option><option>Plantain</option><option>Banana</option><option>Other</option></select><label>Quantity Harvested</label><input name='qty' type='number' step='any' required><label>Unit</label><select name='unit'><option>Crates</option><option>Pieces</option><option>Bunches</option><option>Kg</option><option>Bags</option></select><label>Note</label><input name='note'><button>Record Harvest</button></form>"   
+    form="<form method='post'><label>Production Unit (e.g. Layers Batch 1, Pawpaw Plot A)</label><select name='unit_id'>"+uo+"</select><label>Harvest Product</label><select name='product'><option>Eggs</option><option>Paw Paw</option><option>Palm Bunches</option><option>Plantain</option><option>Banana</option><option>Other</option></select><label>Quantity Harvested</label><input name='qty' type='number' step='any' required><label>Unit</label><select name='unit'><option>Crates</option><option>Pieces</option><option>Bunches</option><option>Kg</option><option>Bags</option></select><label>Note</label><input name='note'><button>Record Harvest</button></form>" if only_manager() else "<p class='muted'>View only. Only Manager records harvests.</p>"
     return STYLE+top("Harvests")+"<div class='card'><h2>🌾 Harvest Stock — Separate From Birds/Trees</h2><p class='muted'>Eggs in Crates/Pieces, Pawpaw in Pieces, Palm/Plantain/Banana in Bunches.</p><div class='grid'>"+tt+"</div>"+form+"<table><tr><th>Date</th><th>Product</th><th>Qty</th><th>Note</th><th>By</th></tr>"+(tr or "<tr><td colspan='5'>No harvest yet.</td></tr>")+"</table><br>"+back_btn("/farm-view/"+str(fid))+"</div>"+page_end()
 @app.route("/purchases/<int:fid>", methods=["GET","POST"])
 def purchases_page(fid):
@@ -703,21 +746,23 @@ def purchases_page(fid):
         ur=conn.execute("SELECT * FROM units WHERE id=?",(uid,)).fetchone()
         if ur: ftid=str(ur["farm_type_id"])
     if request.method=="POST":
+        if not only_manager(): return redirect("/farm-view/"+str(fid))
         qty=_f(request.form.get("qty")); price=_f(request.form.get("price_per_unit")); total=qty*price
         if uid:
             ur=conn.execute("SELECT * FROM units WHERE id=?",(uid,)).fetchone()
             if ur: ftid=str(ur["farm_type_id"])
-        conn.execute("INSERT INTO purchases (farm_id,farm_type_id,unit_id,date,item,category,qty,unit,price_per_unit,total,supplier,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),request.form.get("item"),request.form.get("category"),qty,request.form.get("unit"),price,total,request.form.get("supplier"),session.get("username")))
+        conn.execute("INSERT INTO purchases (farm_id,farm_type_id,unit_id,date,item,category,qty,unit,price_per_unit,total,supplier,created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,request.form.get("date") or today_str(),request.form.get("item"),request.form.get("category"),qty,request.form.get("unit"),price,total,request.form.get("supplier"),session.get("username")))
         conn.execute("INSERT INTO stock_moves (farm_id,farm_type_id,unit_id,date,item,move_type,qty,unit,note,created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),request.form.get("item"),"Purchase In",qty,request.form.get("unit"),"Purchase - "+str(request.form.get("supplier","")),session.get("username")))
         conn.commit(); return redirect("/purchases/"+str(fid)+"?farm_type_id="+(ftid or "")+"&unit_id="+(uid or ""))
     rows=conn.execute("SELECT * FROM purchases WHERE farm_id=? ORDER BY id DESC LIMIT 50",(fid,)).fetchall()
     tr=""
-    for r in rows: tr+="<tr><td>"+str(r["date"])+"</td><td>"+str(r["item"])+"</td><td>"+str(r["category"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>N"+str(round(float(r["price_per_unit"] or 0)))+"</td><td><b>N"+str(round(float(r["total"] or 0)))+"</b></td><td>"+str(safe(r,"supplier"))+"</td><td>"+edit_btn("/edit-purchase/"+str(r["id"]),"Edit")+"</td></tr>"   
-    if not tr: tr="<tr><td colspan='7'>No purchases yet.</td></tr>"
+    for r in rows: tr+="<tr><td>"+str(r["date"])+"</td><td>"+str(r["item"])+"</td><td>"+str(r["category"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>N"+str(round(float(r["price_per_unit"] or 0)))+"</td><td><b>N"+str(round(float(r["total"] or 0)))+"</b></td><td>"+str(safe(r,"supplier"))+"</td><td>"+(edit_btn("/edit-purchase/"+str(r["id"]),"Edit") if only_manager() else "<span class='muted'>View only</span>")+"</td></tr>"
+    if not tr: tr="<tr><td colspan='8'>No purchases yet.</td></tr>"
     uopts="<option value=''>-- General / Unassigned --</option>"
     for u in conn.execute("SELECT * FROM units WHERE farm_id=? ORDER BY name",(fid,)).fetchall():
         uopts+="<option value='"+str(u["id"])+"'"+(" selected" if str(u["id"])==str(uid) else "")+">"+str(u["name"])+"</option>"
-    return STYLE+top("Purchases")+"<div class='card'><h2>🛒 Purchases — "+"</h2><p class='muted'>Record what you buy. This adds to Stock / Stores and records expense.</p><form method='post'><label>For Unit (Batch/Plot)</label><select name='unit_id'>"+uopts+"</select><label>Item</label><input name='item' placeholder='e.g. Feed, Fertilizer' required><div class='grid'><div><label>Qty</label><input name='qty' type='number' step='any' required></div><div><label>Unit</label><input name='unit' placeholder='bags, kg, litres' required></div><div><label>Unit Cost ₦</label><input name='price_per_unit' type='number' step='any' value='0'></div></div><label>Supplier</label><input name='supplier'><label>Date</label><input name='date' type='date' value='"+today_str()+"'><label>Note</label><input name='note'><button>Save Purchase</button></form></div><div class='card'><h3>Purchase History</h3><table><tr><th>Date</th><th>Item</th><th>Category</th><th>Qty</th><th>Unit Cost</th><th>Total</th><th>Supplier</th><th>Action</th></tr>"+tr+"</table><br>"+back_btn("/farm-view/"+str(fid),"Back to Farm")+"</div>"+page_end()
+    form="<form method='post'><label>For Unit (Batch/Plot)</label><select name='unit_id'>"+uopts+"</select><label>Item</label><input name='item' placeholder='e.g. Feed, Fertilizer' required><label>Category</label><input name='category' placeholder='e.g. Feed, Drugs, Equipment'><div class='grid'><div><label>Qty</label><input name='qty' type='number' step='any' required></div><div><label>Unit</label><input name='unit' placeholder='bags, kg, litres' required></div><div><label>Unit Cost ₦</label><input name='price_per_unit' type='number' step='any' value='0'></div></div><label>Supplier</label><input name='supplier'><label>Date</label><input name='date' type='date' value='"+today_str()+"'><label>Note</label><input name='note'><button>Save Purchase</button></form>" if only_manager() else "<p class='muted'>View only. Only Manager inputs purchases.</p>"
+    return STYLE+top("Purchases")+"<div class='card'><h2>🛒 Purchases</h2><p class='muted'>Record what you buy. This adds to Stock / Stores and records expense.</p>"+form+"</div><div class='card'><h3>Purchase History</h3><div class='table-wrap'><table><tr><th>Date</th><th>Item</th><th>Category</th><th>Qty</th><th>Unit Cost</th><th>Total</th><th>Supplier</th><th>Action</th></tr>"+tr+"</table></div><br>"+back_btn("/farm-view/"+str(fid),"Back to Farm")+"</div>"+page_end()
 @app.route("/edit-purchase/<int:pid>", methods=["GET","POST"])
 def edit_purchase(pid):
     if not login_required(): return redirect("/login")
@@ -728,10 +773,9 @@ def edit_purchase(pid):
         qty=_f(request.form.get("qty")); price=_f(request.form.get("price_per_unit")); total=qty*price
         new={"date":request.form.get("date"),"item":request.form.get("item"),"category":request.form.get("category"),"qty":qty,"unit":request.form.get("unit"),"price_per_unit":price,"total":total,"supplier":request.form.get("supplier")}
         for field in new:
-            if str(p[field])!=str(new[field]): log_edit("purchases",pid,field,p[field],new[field],p["farm_id"])
+            if str(safe(p,field))!=str(new[field]): log_edit("purchases",pid,field,safe(p,field),new[field],p["farm_id"])
         conn.execute("UPDATE purchases SET date=?,item=?,category=?,qty=?,unit=?,price_per_unit=?,total=?,supplier=? WHERE id=?",(new["date"],new["item"],new["category"],qty,new["unit"],price,total,new["supplier"],pid)); conn.commit(); return redirect("/purchases/"+str(p["farm_id"]))
     return STYLE+top("Edit Purchase")+"<div class='card'><form method='post'><label>Date</label><input name='date' type='date' value=\""+str(p["date"] or "")+"\"><label>Item</label><input name='item' value=\""+str(p["item"] or "")+"\" required><label>Category</label><input name='category' value=\""+str(p["category"] or "")+"\"><div class='grid'><div><label>Qty</label><input name='qty' type='number' step='any' value=\""+str(p["qty"] or 0)+"\"></div><div><label>Unit</label><input name='unit' value=\""+str(p["unit"] or "")+"\"></div><div><label>Unit Cost ₦</label><input name='price_per_unit' type='number' step='any' value=\""+str(p["price_per_unit"] or 0)+"\"></div></div><label>Supplier</label><input name='supplier' value=\""+str(safe(p,"supplier"))+"\"><button>Save Changes (Edit Logged)</button></form>"+back_btn("/purchases/"+str(p["farm_id"]),"Back to Purchases")+"</div>"+page_end()
-
 @app.route("/stock/<int:fid>", methods=["GET","POST"])
 def stock_page(fid):
     if not login_required(): return redirect("/login")
@@ -744,6 +788,7 @@ def stock_page(fid):
         if r["move_type"] in ("Purchase In","Harvest In"): items[k]["in"]+=float(r["qty"] or 0)
         else: items[k]["out"]+=float(r["qty"] or 0)
     if request.method=="POST":
+        if not only_manager(): return redirect("/farm-view/"+str(fid))
         qty=_f(request.form.get("qty")); raw=request.form.get("item") or ""
         if "|" not in raw: return redirect("/stock/"+str(fid)+"?err=Select+an+item+from+stock")
         item,unit=raw.split("|",1); k=item.strip().lower()+"|"+unit.strip().lower()
@@ -756,7 +801,7 @@ def stock_page(fid):
     rows=list(reversed(allrows[-50:]))
     tr="".join(["<tr><td>"+str(r["date"])+"</td><td>"+str(r["item"])+"</td><td>"+str(r["move_type"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>"+str(safe(r,"note"))+"</td></tr>" for r in rows])
     err="<p style='color:red'><b>"+str(request.args.get("err"))+"</b></p>" if request.args.get("err") else ""
-    form="<form method='post'><input type='hidden' name='farm_type_id' value='"+str(ftid or "")+"'><input type='hidden' name='unit_id' value='"+str(uid or "")+"'><label>Item Used — Select From Stock</label><select name='item' required>"+(opts or "<option value=''>No stock available</option>")+"</select><label>Quantity Used</label><input name='qty' type='number' step='any' required><label>Used For / Note</label><input name='note'><button>Save Daily Use</button></form>"
+    form="<form method='post'><input type='hidden' name='farm_type_id' value='"+str(ftid or "")+"'><input type='hidden' name='unit_id' value='"+str(uid or "")+"'><label>Item Used — Select From Stock</label><select name='item' required>"+(opts or "<option value=''>No stock available</option>")+"</select><label>Quantity Used</label><input name='qty' type='number' step='any' required><label>Used For / Note</label><input name='note'><button>Save Daily Use</button></form>" if only_manager() else "<p class='muted'>View only. Only Manager inputs stock use.</p>"
     return STYLE+top("Stock")+"<div class='card'><h2>Stock - Purchases, Harvests, Daily Use, Balance</h2><p class='muted'>Balance = Purchased + Harvested - Used - Sold. Select item, never type it.</p>"+err+"<h3>Daily Use</h3>"+form+"<h3>Stock Balance At A Glance</h3><table><tr><th>Item</th><th>In</th><th>Out</th><th>Remaining</th></tr>"+(summ or "<tr><td colspan='4'>No stock yet.</td></tr>")+"</table><h3>Recent Stock Moves</h3><table><tr><th>Date</th><th>Item</th><th>Type</th><th>Qty</th><th>Note</th></tr>"+(tr or "<tr><td colspan='5'>No moves yet.</td></tr>")+"</table><br>"+back_btn("/farm-view/"+str(fid))+"</div>"+page_end()
 @app.route("/sales/<int:fid>", methods=["GET","POST"])
 def sales_page(fid):
@@ -770,6 +815,7 @@ def sales_page(fid):
         if r["move_type"] in ("Purchase In","Harvest In"): items[k]["in"]+=float(r["qty"] or 0)
         else: items[k]["out"]+=float(r["qty"] or 0)
     if request.method=="POST":
+        if not only_manager(): return redirect("/farm-view/"+str(fid))
         qty=_f(request.form.get("qty")); price=_f(request.form.get("price_per_unit")); total=qty*price
         if request.form.get("form_type")=="live":
             item=request.form.get("item"); unit=request.form.get("unit"); suid=request.form.get("unit_id") or uid
@@ -791,12 +837,12 @@ def sales_page(fid):
     uo="".join(["<option value='"+str(u["id"])+"'>"+str(u["name"])+" ("+str(u["current_qty"])+" "+str(u["unit"])+")</option>" for u in units])
     rows=conn.execute("SELECT * FROM sales WHERE farm_id=? ORDER BY id DESC LIMIT 50",(fid,)).fetchall()
     total=sum(float(r["total"] or 0) for r in rows)
-    tr="".join(["<tr><td>"+str(r["date"])+"</td><td>"+str(r["item"])+"</td><td>"+str(r["sale_type"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>N"+str(round(float(r["price_per_unit"] or 0)))+"</td><td><b>N"+str(round(float(r["total"] or 0)))+"</b></td><td>"+str(safe(r,"buyer"))+"</td><td>"+edit_btn("/edit-sale/"+str(r["id"]),"Edit")+"</td></tr>" for r in rows])   
+    tr="".join(["<tr><td>"+str(r["date"])+"</td><td>"+str(r["item"])+"</td><td>"+str(r["sale_type"])+"</td><td>"+str(r["qty"])+" "+str(r["unit"])+"</td><td>N"+str(round(float(r["price_per_unit"] or 0)))+"</td><td><b>N"+str(round(float(r["total"] or 0)))+"</b></td><td>"+str(safe(r,"buyer"))+"</td><td>"+(edit_btn("/edit-sale/"+str(r["id"]),"Edit") if only_manager() else "<span class='muted'>View only</span>")+"</td></tr>" for r in rows])
     err="<p style='color:red'><b>"+str(request.args.get("err"))+"</b></p>" if request.args.get("err") else ""
-    form1="<h3>🌾 Sell Harvest Product — From Stock</h3><form method='post'><input type='hidden' name='form_type' value='product'><label>Item — Select From Stock</label><select name='item' required>"+(opts or "<option value=''>No harvest stock available</option>")+"</select><label>Quantity Sold</label><input name='qty' type='number' step='any' required><label>Price Per Unit (N)</label><input name='price_per_unit' type='number' step='any' required><label>Buyer</label><input name='buyer'><button>Save Product Sale</button></form>"
-    form2="<h3>🐔 Sell Live Animal — From Unit</h3><form method='post'><input type='hidden' name='form_type' value='live'><label>Unit</label><select name='unit_id'>"+uo+"</select><label>Animal</label><select name='item'><option>Broiler Birds</option><option>Layer Birds (Spent)</option><option>Pigs</option><option>Goats</option><option>Cattle</option><option>Sheep</option><option>Catfish</option></select><label>Quantity Sold</label><input name='qty' type='number' step='any' required><label>Unit</label><select name='unit'><option>Birds</option><option>Heads</option><option>Kg</option><option>Pieces</option></select><label>Price Per Unit (N)</label><input name='price_per_unit' type='number' step='any' required><label>Buyer</label><input name='buyer'><button>Save Live Animal Sale</button></form>"
+    form1="<h3>🌾 Sell Harvest Product — From Stock</h3><form method='post'><input type='hidden' name='form_type' value='product'><label>Item — Select From Stock</label><select name='item' required>"+(opts or "<option value=''>No harvest stock available</option>")+"</select><label>Quantity Sold</label><input name='qty' type='number' step='any' required><label>Price Per Unit (N)</label><input name='price_per_unit' type='number' step='any' required><label>Buyer</label><input name='buyer'><button>Save Product Sale</button></form>" if only_manager() else "<p class='muted'>View only. Only Manager inputs sales.</p>"
+    form2="<h3>🐔 Sell Live Animal — From Unit</h3><form method='post'><input type='hidden' name='form_type' value='live'><label>Unit</label><select name='unit_id'>"+uo+"</select><label>Animal</label><select name='item'><option>Broiler Birds</option><option>Layer Birds (Spent)</option><option>Pigs</option><option>Goats</option><option>Cattle</option><option>Sheep</option><option>Catfish</option><option>Tilapia</option></select><label>Quantity Sold</label><input name='qty' type='number' step='any' required><label>Unit</label><select name='unit'><option>Birds</option><option>Heads</option><option>Kg</option><option>Pieces</option></select><label>Price Per Unit (N)</label><input name='price_per_unit' type='number' step='any' required><label>Buyer</label><input name='buyer'><button>Save Live Animal Sale</button></form>" if only_manager() else ""
     farm=conn.execute("SELECT * FROM farms WHERE id=?",(fid,)).fetchone(); fname=farm["name"] if farm else "Farm"
-    return STYLE+top("Sales")+"<div class='card'><h2>💰 Sales — "+fname+"</h2>"+err+form1+form2+"</div><div class='card'><h3>Sales History</h3><div class='table-wrap'><table><tr><th>Date</th><th>Item</th><th>Type</th><th>Qty</th><th>Price</th><th>Total</th><th>Buyer</th><th>Action</th></tr>"+tr+"</table></div><br>"+back_btn("/farm-view/"+str(fid),"Back to Farm")+"</div>"+page_end()
+    return STYLE+top("Sales")+"<div class='card'><h2>💰 Sales — "+fname+"</h2><p><b>Total Sales Shown: N"+str(round(total))+"</b></p>"+err+form1+form2+"</div><div class='card'><h3>Sales History</h3><div class='table-wrap'><table><tr><th>Date</th><th>Item</th><th>Type</th><th>Qty</th><th>Price</th><th>Total</th><th>Buyer</th><th>Action</th></tr>"+tr+"</table></div><br>"+back_btn("/farm-view/"+str(fid),"Back to Farm")+"</div>"+page_end()
 @app.route("/edit-sale/<int:sid>", methods=["GET","POST"])
 def edit_sale(sid):
     if not login_required(): return redirect("/login")
@@ -807,24 +853,36 @@ def edit_sale(sid):
         qty=_f(request.form.get("qty")); price=_f(request.form.get("price_per_unit")); total=qty*price
         new={"date":request.form.get("date"),"item":request.form.get("item"),"sale_type":request.form.get("sale_type"),"qty":qty,"unit":request.form.get("unit"),"price_per_unit":price,"total":total,"buyer":request.form.get("buyer")}
         for field in new:
-            if str(s[field])!=str(new[field]): log_edit("sales",sid,field,s[field],new[field],s["farm_id"])
+            if str(safe(s,field))!=str(new[field]): log_edit("sales",sid,field,safe(s,field),new[field],s["farm_id"])
         conn.execute("UPDATE sales SET date=?,item=?,sale_type=?,qty=?,unit=?,price_per_unit=?,total=?,buyer=? WHERE id=?",(new["date"],new["item"],new["sale_type"],qty,new["unit"],price,total,new["buyer"],sid)); conn.commit(); return redirect("/sales/"+str(s["farm_id"]))
     return STYLE+top("Edit Sale")+"<div class='card'><form method='post'><label>Date</label><input name='date' type='date' value=\""+str(s["date"] or "")+"\"><label>Item</label><input name='item' value=\""+str(s["item"] or "")+"\" required><label>Type</label><input name='sale_type' value=\""+str(s["sale_type"] or "")+"\"><div class='grid'><div><label>Qty</label><input name='qty' type='number' step='any' value=\""+str(s["qty"] or 0)+"\"></div><div><label>Unit</label><input name='unit' value=\""+str(s["unit"] or "")+"\"></div><div><label>Price ₦</label><input name='price_per_unit' type='number' step='any' value=\""+str(s["price_per_unit"] or 0)+"\"></div></div><label>Buyer</label><input name='buyer' value=\""+str(safe(s,"buyer"))+"\"><button>Save Changes (Edit Logged)</button></form>"+back_btn("/sales/"+str(s["farm_id"]),"Back to Sales")+"</div>"+page_end()
-
-
 @app.route("/expenses/<int:fid>", methods=["GET","POST"])
 def expenses_page(fid):
     if not login_required(): return redirect("/login")
     conn=get_db(); ftid=request.args.get("farm_type_id") or request.form.get("farm_type_id"); uid=request.args.get("unit_id") or request.form.get("unit_id")
     if request.method=="POST":
+        if not only_manager(): return redirect("/farm-view/"+str(fid))
         conn.execute("INSERT INTO expenses (farm_id,farm_type_id,unit_id,date,title,category,amount,note,created_by) VALUES (?,?,?,?,?,?,?,?,?)",(fid,ftid or None,uid or None,today_str(),request.form.get("title"),request.form.get("category"),_f(request.form.get("amount")),request.form.get("note"),session.get("username")))
         conn.commit(); return redirect("/expenses/"+str(fid)+"?farm_type_id="+(ftid or "")+"&unit_id="+(uid or ""))
     rows=conn.execute("SELECT * FROM expenses WHERE farm_id=? ORDER BY id DESC LIMIT 50",(fid,)).fetchall()
     total=sum(float(r["amount"] or 0) for r in rows)
     tr=""
-    for r in rows: tr+="<tr><td>"+str(r["date"])+"</td><td>"+str(r["title"])+"</td><td>"+str(r["category"])+"</td><td><b>N"+str(round(float(r["amount"] or 0)))+"</b></td><td>"+str(safe(r,"note"))+"</td></tr>"
-    if not tr: tr="<tr><td colspan='5'>No expenses yet.</td></tr>"
-    return STYLE+top("Expenses")+"<div class='card'><h2>Expenses</h2><p><b>Total Expenses: N"+str(round(total))+"</b></p><form method='post'><input type='hidden' name='farm_type_id' value='"+str(ftid or "")+"'><input type='hidden' name='unit_id' value='"+str(uid or "")+"'><label>Expense Title</label><input name='title' placeholder='e.g. Labour, Transport, Veterinary, Repairs' required><label>Category</label><select name='category'><option>Labour</option><option>Transport</option><option>Veterinary</option><option>Repairs</option><option>Rent</option><option>Other</option></select><label>Amount (N)</label><input name='amount' type='number' step='any' required><label>Note</label><input name='note'><button>Save Expense</button></form><table><tr><th>Date</th><th>Title</th><th>Category</th><th>Amount</th><th>Note</th></tr>"+tr+"</table><br><a href='/farm-view/"+str(fid)+"'><button class='grey'>Back to Farm</button></a></div>"+page_end()
+    for r in rows: tr+="<tr><td>"+str(r["date"])+"</td><td>"+str(r["title"])+"</td><td>"+str(r["category"])+"</td><td><b>N"+str(round(float(r["amount"] or 0)))+"</b></td><td>"+str(safe(r,"note"))+"</td><td>"+(edit_btn("/edit-expense/"+str(r["id"]),"Edit") if only_manager() else "<span class='muted'>View only</span>")+"</td></tr>"
+    if not tr: tr="<tr><td colspan='6'>No expenses yet.</td></tr>"
+    form="<form method='post'><input type='hidden' name='farm_type_id' value='"+str(ftid or "")+"'><input type='hidden' name='unit_id' value='"+str(uid or "")+"'><label>Expense Title</label><input name='title' placeholder='e.g. Labour, Transport, Veterinary, Repairs' required><label>Category</label><select name='category'><option>Labour</option><option>Transport</option><option>Veterinary</option><option>Repairs</option><option>Rent</option><option>Other</option></select><label>Amount (N)</label><input name='amount' type='number' step='any' required><label>Note</label><input name='note'><button>Save Expense</button></form>" if only_manager() else "<p class='muted'>View only. Only Manager inputs expenses.</p>"
+    return STYLE+top("Expenses")+"<div class='card'><h2>Expenses</h2><p><b>Total Expenses: N"+str(round(total))+"</b></p>"+form+"<h3>Expenses History</h3><div class='table-wrap'><table><tr><th>Date</th><th>Title</th><th>Category</th><th>Amount</th><th>Note</th><th>Action</th></tr>"+tr+"</table></div><br><a href='/farm-view/"+str(fid)+"'><button class='grey'>Back to Farm</button></a></div>"+page_end()
+@app.route("/edit-expense/<int:eid>", methods=["GET","POST"])
+def edit_expense(eid):
+    if not login_required(): return redirect("/login")
+    if not only_manager(): return redirect("/farm")
+    conn=get_db(); e=conn.execute("SELECT * FROM expenses WHERE id=?",(eid,)).fetchone()
+    if not e: return redirect("/farm")
+    if request.method=="POST":
+        amt=_f(request.form.get("amount")); new={"date":request.form.get("date"),"title":request.form.get("title"),"category":request.form.get("category"),"amount":amt,"note":request.form.get("note")}
+        for field in new:
+            if str(safe(e,field))!=str(new[field]): log_edit("expenses",eid,field,safe(e,field),new[field],e["farm_id"])
+        conn.execute("UPDATE expenses SET date=?,title=?,category=?,amount=?,note=? WHERE id=?",(new["date"],new["title"],new["category"],amt,new["note"],eid)); conn.commit(); return redirect("/expenses/"+str(e["farm_id"]))
+    return STYLE+top("Edit Expense")+"<div class='card'><form method='post'><label>Date</label><input name='date' type='date' value=\""+str(e["date"] or "")+"\"><label>Expense Title</label><input name='title' value=\""+str(e["title"] or "")+"\" required><label>Category</label><input name='category' value=\""+str(e["category"] or "")+"\"><label>Amount (N)</label><input name='amount' type='number' step='any' value=\""+str(e["amount"] or 0)+"\"><label>Note</label><input name='note' value=\""+str(safe(e,"note"))+"\"><button>Save Changes (Edit Logged)</button></form>"+back_btn("/expenses/"+str(e["farm_id"]),"Back to Expenses")+"</div>"+page_end()
 @app.route("/finance/<int:fid>")
 def finance_page(fid):
     if not login_required(): return redirect("/login")
@@ -853,7 +911,9 @@ def clear_test_data():
     if request.method=="POST":
         if request.form.get("confirm")!="CLEAR": return "Type CLEAR."
         conn=get_db()
-        for t in ["daily_reports","batches","feed_stock","purchases","stock_moves","sales","expenses","farm_types","units","requests","period_reports","directives","edit_history"]: conn.execute("DELETE FROM "+t)
+        for t in ["daily_reports","batches","feed_stock","purchases","stock_moves","sales","expenses","harvests","farm_types","units","requests","period_reports","directives","edit_history"]:
+            try: conn.execute("DELETE FROM "+t)
+            except: pass
         conn.execute("DELETE FROM users")
         for u,p,r,n in [("mdceo","md123","MD/CEO","MD/CEO"),("supervisor","sup123","Supervisor","Supervisor"),("manager","man123","Manager","Manager")]:
             conn.execute("INSERT INTO users (username,password,role,name,first_name,last_name,must_setup) VALUES (?,?,?,?,?,?,?)",(u,hashlib.sha256(p.encode()).hexdigest(),r,n,"","",1))
@@ -861,4 +921,4 @@ def clear_test_data():
         return STYLE+"<div class='card'><h2>Cleared</h2><p>Farm is clean. Login again and you will be asked to set name + new password.</p><a href='/login'>Login</a></div>"
     return STYLE+"<div class='card'><h2>DANGER - Clear All Test Data</h2><form method='post'><input name='confirm' placeholder='Type CLEAR' required><button class='red'>Clear All</button></form></div>"
 if __name__=="__main__":
-    port=int(os.environ.get("PORT",5001)); app.run(debug=True,host="0.0.0.0",port=port)                               
+    port=int(os.environ.get("PORT",5001)); app.run(debug=True,host="0.0.0.0",port=port)
