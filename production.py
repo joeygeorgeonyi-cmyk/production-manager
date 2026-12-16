@@ -19,7 +19,7 @@ class PGConn:
     def __init__(self, conn):
         self._c = conn
     def execute(self, sql, params=()):
-        sql2 = sql.replace("?", "%s")
+        sql2 = sql.replace("%", "%%").replace("?", "%s")
         sql2 = sql2.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
         cur = self._c.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
         cur.execute(sql2, params if params else None)
