@@ -93,11 +93,11 @@ def init_db():
             c = conn.execute("SELECT * FROM users LIMIT 1")
             if not c.fetchone():
                 for u,p,r,n in [("mdceo","md123","MD/CEO","MD/CEO"),("supervisor","sup123","Supervisor","Supervisor"),("manager","man123","Manager","Manager")]:
-                    conn.execute("INSERT INTO users (username,password,role,name,first_name,last_name,must_setup) VALUES (%s,%s,%s,%s,%s,%s,%s)",(u,hashlib.sha256(p.encode()).hexdigest(),r,n,"","",1))
+                    conn.execute("INSERT INTO users (username,password,role,name,first_name,last_name,must_setup) VALUES (?,?,?,?,?,?,?)",(u,hashlib.sha256(p.encode()).hexdigest(),r,n,"","",1))
                 raw.commit()
             c2 = conn.execute("SELECT * FROM farms LIMIT 1")
             if not c2.fetchone():
-                conn.execute("INSERT INTO farms (name,farm_type,location,owner,start_date) VALUES (%s,%s,%s,%s,%s)",(FARM_NAME,"Poultry + Crops (Mixed)",FARM_LOCATION,"Farm Owner",today_str()))
+                conn.execute("INSERT INTO farms (name,farm_type,location,owner,start_date) VALUES (?,?,?,?,?)",(FARM_NAME,"Poultry + Crops (Mixed)",FARM_LOCATION,"Farm Owner",today_str()))
                 raw.commit()
         except Exception as e:
             print("SEED PG WARN:", e); raw.rollback()
