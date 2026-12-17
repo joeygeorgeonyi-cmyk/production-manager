@@ -1,4 +1,4 @@
-# FARM MANAGER - Tconnectprops - v2 COMPLETE + FINANCE + STOCK + SALES
+# FARM MANAGER - Tconnectprops - v2 COMPLETE + FINANCE + STOCK + SALES.
 import os, hashlib, re, shutil, json, io
 from datetime import date as DATE, timedelta as TD
 from flask import Flask, request, session, redirect, g, send_file, Response
