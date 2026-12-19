@@ -10,9 +10,19 @@ def icon512(): return send_file(os.path.join(os.path.dirname(os.path.abspath(__f
 def icon192(): return send_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), "192.jpg"), mimetype="image/jpeg")
 @app.route("/64.jpg")
 def icon64(): return send_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), "64.jpg"), mimetype="image/jpeg")
+@app.route("/192.png")
+def icon192png():
+    from PIL import Image
+    b=io.BytesIO(); Image.open("192.jpg").convert("RGB").save(b,"PNG"); b.seek(0)
+    return send_file(b,mimetype="image/png")
+@app.route("/512.png")
+def icon512png():
+    from PIL import Image
+    b=io.BytesIO(); Image.open("512.jpg").convert("RGB").save(b,"PNG"); b.seek(0)
+    return send_file(b,mimetype="image/png")
 @app.route("/manifest.json")
 def manifest():
-    return Response(json.dumps({"name":"Omeyi Farm Manager","short_name":"Omeyi Farm","start_url":"/","scope":"/","display":"standalone","background_color":"#ffffff","theme_color":"#0a2a5e","icons":[{"src":"/192.jpg","sizes":"192x192","type":"image/jpeg","purpose":"any"},{"src":"/512.jpg","sizes":"512x512","type":"image/jpeg","purpose":"any maskable"}]}), mimetype="application/manifest+json")
+    return Response(json.dumps({"name":"Omeyi Farm Manager","short_name":"Omeyi Farm","start_url":"/","scope":"/","display":"standalone","background_color":"#ffffff","theme_color":"#0a2a5e","icons":[{"src":"/192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"/512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}), mimetype="application/manifest+json")
 @app.route("/sw.js")
 def sw():
     return Response("self.addEventListener('fetch',e=>{e.respondWith(fetch(e.request))});", mimetype="application/javascript")
