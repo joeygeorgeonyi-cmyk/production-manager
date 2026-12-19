@@ -4,6 +4,26 @@ from datetime import date as DATE, timedelta as TD
 from flask import Flask, request, session, redirect, g, send_file, Response
 app = Flask(__name__)
 app.secret_key = "farm-manager-secret-2026"
+@app.route("/512.jpg")
+def icon512(): return send_file("512.jpg", mimetype="image/jpeg")
+@app.route("/192.jpg")
+def icon192(): return send_file("192.jpg", mimetype="image/jpeg")
+@app.route("/64.jpg")
+def icon64(): return send_file("64.jpg", mimetype="image/jpeg")
+@app.route("/manifest.json")
+def manifest():
+    return Response(json.dumps({"name":"Omeyi Farm Manager","short_name":"Omeyi Farm","start_url":"/","scope":"/","display":"standalone","background_color":"#ffffff","theme_color":"#0a2a5e","icons":[{"src":"/192.jpg","sizes":"192x192","type":"image/jpeg","purpose":"any"},{"src":"/512.jpg","sizes":"512x512","type":"image/jpeg","purpose":"any maskable"}]}), mimetype="application/manifest+json")
+@app.route("/sw.js")
+def sw():
+    return Response("self.addEventListener('fetch',e=>{e.respondWith(fetch(e.request))});", mimetype="application/javascript")
+@app.after_request
+def pwa_head(r):
+    if r.content_type and "text/html" in r.content_type and not r.direct_passthrough:
+        h=r.get_data(as_text=True)
+        if "</head>" in h and "manifest.json" not in h:
+            h=h.replace("</head>",'<link rel="icon" href="/64.jpg"><link rel="apple-touch-icon" href="/192.jpg"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0a2a5e"><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js")</script></head>',1)
+            r.set_data(h)
+    return r
 DB = "farm.db"
 FARM_NAME = "Tconnectprops and Farms Nig Ltd"
 FARM_LOCATION = "Plot 327 Gaube Ext Farm Land, Kuje, Abuja"
