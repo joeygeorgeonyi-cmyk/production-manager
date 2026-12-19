@@ -1,2 +1,2 @@
 #Production Manager
-A simple app to manage production, track items and save records.
+A simple app to manage production, track items and save records!
