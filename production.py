@@ -5,11 +5,11 @@ from flask import Flask, request, session, redirect, g, send_file, Response
 app = Flask(__name__)
 app.secret_key = "farm-manager-secret-2026"
 @app.route("/512.jpg")
-def icon512(): return send_file("512.jpg", mimetype="image/jpeg")
+def icon512(): return send_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), "512.jpg"), mimetype="image/jpeg")
 @app.route("/192.jpg")
-def icon192(): return send_file("192.jpg", mimetype="image/jpeg")
+def icon192(): return send_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), "192.jpg"), mimetype="image/jpeg")
 @app.route("/64.jpg")
-def icon64(): return send_file("64.jpg", mimetype="image/jpeg")
+def icon64(): return send_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), "64.jpg"), mimetype="image/jpeg")
 @app.route("/manifest.json")
 def manifest():
     return Response(json.dumps({"name":"Omeyi Farm Manager","short_name":"Omeyi Farm","start_url":"/","scope":"/","display":"standalone","background_color":"#ffffff","theme_color":"#0a2a5e","icons":[{"src":"/192.jpg","sizes":"192x192","type":"image/jpeg","purpose":"any"},{"src":"/512.jpg","sizes":"512x512","type":"image/jpeg","purpose":"any maskable"}]}), mimetype="application/manifest+json")
