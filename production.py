@@ -20,6 +20,8 @@ def icon512png():
     from PIL import Image
     b=io.BytesIO(); Image.open("512.jpg").convert("RGB").save(b,"PNG"); b.seek(0)
     return send_file(b,mimetype="image/png")
+@app.route("/.well-known/assetlinks.json")
+def assetlinks(): return Response(json.dumps([{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"com.omeyifarm.app","sha256_cert_fingerprints":["76:68:42:E7:E8:58:51:D3:BD:37:E7:E6:70:18:DA:D9:1B:93:CE:A0:F1:61:1C:2B:28:CE:3F:B3:82:86:D3:E2"]}}]),mimetype="application/json")
 @app.route("/manifest.json")
 def manifest():
     return Response(json.dumps({"name":"Omeyi Farm Manager","short_name":"Omeyi Farm","start_url":"/","scope":"/","display":"standalone","background_color":"#ffffff","theme_color":"#0a2a5e","icons":[{"src":"/192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"/512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}), mimetype="application/manifest+json")
