@@ -20,8 +20,8 @@ def sw():
 def pwa_head(r):
     if r.content_type and "text/html" in r.content_type and not r.direct_passthrough:
         h=r.get_data(as_text=True)
-        if "</head>" in h and "manifest.json" not in h:
-            h=h.replace("</head>",'<link rel="icon" href="/64.jpg"><link rel="apple-touch-icon" href="/192.jpg"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0a2a5e"><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js")</script></head>',1)
+                if "manifest.json" not in h:
+            h='<link rel="icon" type="image/jpeg" href="/64.jpg?v=4"><link rel="apple-touch-icon" href="/192.jpg"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0a2a5e"><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js")</script>'+h      
             r.set_data(h)
     return r
 DB = "farm.db"
