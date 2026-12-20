@@ -180,7 +180,10 @@ def top(title):
     dir_link=""
     if r=="MD/CEO":
         dir_link="<a href='/directives' style='background:#fff;color:"+colour+";padding:6px 10px;border-radius:8px;margin-right:8px'>📩 Directives</a>"
-    return "<div class='logo-bar'>"+tconnectprops_logo_html(36)+"<div><b>"+FARM_NAME+"</b><br><span class='muted'>"+FARM_LOCATION+"</span></div></div><div class='top' style='background:"+colour+"'><b>"+label+" - "+str(title)+"</b><span><a href='"+dash+"' style='background:#fff;color:"+colour+";padding:6px 10px;border-radius:8px;margin-right:8px'>My Dashboard</a>"+dir_link+str(u)+" ("+r+") | <a href='/logout'>Logout</a></span></div>"
+    reset_link=""
+    if r in ["MD/CEO","Supervisor"]:
+        reset_link="<a href='/reset-password' style='background:#fff;color:"+colour+";padding:6px 10px;border-radius:8px;margin-right:8px'>Reset Password</a>"
+    return "<div class='logo-bar'>"+tconnectprops_logo_html(36)+"<div><b>"+FARM_NAME+"</b><br><span class='muted'>"+FARM_LOCATION+"</span></div></div><div class='top' style='background:"+colour+"'><b>"+label+" - "+str(title)+"</b><span><a href='"+dash+"' style='background:#fff;color:"+colour+";padding:6px 10px;border-radius:8px;margin-right:8px'>My Dashboard</a>"+dir_link+reset_link+str(u)+" ("+r+") | <a href='/logout'>Logout</a></span></div>"
 def page_end(): return "<p class='omeyi'>"+tconnectprops_logo_html(28)+"<span>"+FARM_NAME+" | "+FARM_LOCATION+" | Farm Management System | Powered by Omeyi | Farm Only</span></p>"
 def login_required(): return "username" in session
 def role(): return session.get("role","")
@@ -235,7 +238,7 @@ def login():
             return redirect("/dashboard")
         err="Wrong username or password. Try again."
     err_html="<p style='background:#fee2e2;color:#b91c1c;padding:10px;border-radius:10px;margin-top:18px'>"+err+"</p>" if err else ""
-    return STYLE+"<div style='max-width:480px;margin:30px auto;padding:0 14px'><div style='background:#fff;border-radius:16px;padding:28px 22px;box-shadow:0 8px 30px rgba(0,0,0,0.08);text-align:center'><img src='/omeyi-logo.png' style='height:70px;object-fit:contain'><div style='font-size:16px;font-weight:800;color:#111;margin-top:8px'>Tconnectprops and Farms Nig Ltd</div><div style='color:#64748b;margin:4px 0 2px'>Farm Management System</div><div style='font-size:12px;color:#64748b'>Plot 327, Gaube Ext. Kwali Area Council, FCT - Abuja.</div>"+err_html+"<form method='post' style='text-align:left;margin-top:22px'><label>Username</label><input name='username' required placeholder='Enter username' style='width:100%;padding:13px;border:1.5px solid #e2e8f0;border-radius:10px;margin:6px 0 14px;box-sizing:border-box'><label>Password</label><input name='password' type='password' required placeholder='Enter password' style='width:100%;padding:13px;border:1.5px solid #e2e8f0;border-radius:10px;margin:6px 0 18px;box-sizing:border-box'><button style='width:100%;padding:14px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-size:17px;font-weight:800'>Login</button></form></div><div style='text-align:center;font-size:12px;color:#94a3b8;margin-top:16px'></div></div>"+page_end()
+    return STYLE+"<div style='max-width:480px;margin:30px auto;padding:0 14px'><div style='background:#fff;border-radius:16px;padding:28px 22px;box-shadow:0 8px 30px rgba(0,0,0,0.08);text-align:center'><img src='/omeyi-logo.png' style='height:70px;object-fit:contain'><div style='font-size:16px;font-weight:800;color:#111;margin-top:8px'>Tconnectprops and Farms Nig Ltd</div><div style='color:#64748b;margin:4px 0 2px'>Farm Management System</div><div style='font-size:12px;color:#64748b'>Plot 327, Gaube Ext. Kwali Area Council, FCT - Abuja.</div>"+err_html+"<form method='post' style='text-align:left;margin-top:22px'><label>Username</label><input name='username' required placeholder='Enter username' style='width:100%;padding:13px;border:1.5px solid #e2e8f0;border-radius:10px;margin:6px 0 14px;box-sizing:border-box'><label>Password</label><input name='password' type='password' required placeholder='Enter password' style='width:100%;padding:13px;border:1.5px solid #e2e8f0;border-radius:10px;margin:6px 0 18px;box-sizing:border-box'><button style='width:100%;padding:14px;background:#16a34a;color:#fff;border:none;border-radius:10px;font-size:17px;font-weight:800'>Login</button></form><div style='text-align:center;margin-top:16px'><a href='/forgot-password' style='color:#16a34a;font-weight:700;text-decoration:none'>Forgot Password?</a></div></div><div style='text-align:center;font-size:12px;color:#94a3b8;margin-top:16px'></div></div>"+page_end()
 @app.route("/setup-profile", methods=["GET","POST"])
 def setup_profile():
     if not login_required(): return redirect("/login")
@@ -256,6 +259,38 @@ def setup_profile():
     return STYLE+"<div class='card' style='max-width:480px;margin:30px auto'><h2>Welcome! Set Up Your Profile</h2><p class='muted'>One-time. Username will be <b>firstname_lastname</b>.</p><form method='post'><label>First Name</label><input name='first_name' value='"+str(safe(u,'first_name'))+"' required><label>Last Name</label><input name='last_name' value='"+str(safe(u,'last_name'))+"' required><label>New Password</label><input name='new_password' type='password' required><label>Confirm New Password</label><input name='confirm_password' type='password' required><button>Save My Profile</button></form><p class='muted'>Example: John + Okafor → <b>john_okafor</b></p></div>"
 @app.route("/logout")
 def logout(): session.clear(); return redirect("/login")
+@app.route("/forgot-password")
+def forgot_password():
+    return STYLE+"<div class='card' style='max-width:420px;margin:40px auto;text-align:center'><h2>Forgot Password?</h2><p>Please contact the MD/CEO or Supervisor to reset your password.</p><p class='muted'>For security, your password cannot be reset with username alone.</p><a href='/login'><button>Back to Login</button></a></div>"
+@app.route("/reset-password")
+def reset_password_page():
+    if not login_required(): return redirect("/login")
+    if role() not in ["MD/CEO","Supervisor"]:
+        return STYLE+top("Reset Password")+"<div class='card'><b>Only MD/CEO or Supervisor can reset passwords.</b></div>"
+    return STYLE+top("Reset Password")+"<div class='card' style='max-width:520px;margin:20px auto'><h2>Reset Forgotten Password</h2><p class='muted'>Enter the user's username and a temporary password. They must set their own password after login.</p><form method='post' action='/reset-user-password'><label>Username</label><input name='username' required><label>Temporary Password</label><input name='new_password' type='password' required><label>Confirm Temporary Password</label><input name='confirm_password' type='password' required><button class='amber'>Reset Password</button></form></div>"
+@app.route("/reset-user-password", methods=["POST"])
+def reset_user_password():
+    if not login_required(): return redirect("/login")
+    if role() not in ["MD/CEO","Supervisor"]:
+        return STYLE+"<div class='card'><b>Only MD/CEO or Supervisor can reset passwords.</b><br><a href='/dashboard'>Back</a></div>"
+    username=request.form.get("username","").strip()
+    new_password=request.form.get("new_password","")
+    confirm_password=request.form.get("confirm_password","")
+    if len(new_password)<4:
+        return STYLE+"<div class='card'><b>Temporary password must be at least 4 characters.</b><br><a href='/dashboard'>Back</a></div>"
+    if new_password!=confirm_password:
+        return STYLE+"<div class='card'><b>Passwords do not match.</b><br><a href='/dashboard'>Back</a></div>"
+    conn=get_db()
+    user=conn.execute("SELECT * FROM users WHERE username=?",(username,)).fetchone()
+    if not user:
+        return STYLE+"<div class='card'><b>Username not found.</b><br><a href='/dashboard'>Back</a></div>"
+    conn.execute("UPDATE users SET password=? WHERE username=?",(hashlib.sha256(new_password.encode()).hexdigest(),username))
+    try:
+        conn.execute("UPDATE users SET must_setup=1 WHERE username=?",(username,))
+    except:
+        pass
+    conn.commit()
+    return STYLE+"<div class='card'><b>Password reset successful for "+username+".</b><p>Give them the temporary password. They must set their own password after login.</p><a href='/dashboard'><button>Back to Dashboard</button></a></div>"   
 @app.route("/dashboard")
 def dashboard():
     if not login_required(): return redirect("/login")
